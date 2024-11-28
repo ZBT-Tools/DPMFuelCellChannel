@@ -203,7 +203,7 @@ for repeat in range(repeatmax):
     muw = 0.0006539                         # viscosity of water (kg m-2 s-1)
     Mw = 0.018                              # molecular mass kg/mol
 
-    export_namespace_to_json("python-01-L206.log", locals())
+    export_namespace_to_json("python-01-L206.json", locals())
     # ========== Initialise Species Matrix (Transport) ========== 
     # T, O2, H20
 

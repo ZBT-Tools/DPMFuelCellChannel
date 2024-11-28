@@ -165,17 +165,17 @@ class JsonCompare():
 
 
 def main():
-    # parser = argparse.ArgumentParser(description="Compares the JSON files")
+    parser = argparse.ArgumentParser(description="Compares the JSON files")
     
-    # # #add arguemtns for the two file paths
-    # parser.add_argument("python_file", type=str, help="Path to the JSON File from the Python namespace")
-    # parser.add_argument("matlab_file", type=str, help="Path to the JSON File from the Matlab Workspace")
+    # #add arguemtns for the two file paths
+    parser.add_argument("python_file", type=str, help="Path to the JSON File from the Python namespace")
+    parser.add_argument("matlab_file", type=str, help="Path to the JSON File from the Matlab Workspace")
 
-    # args = parser.parse_args()
+    args = parser.parse_args()
 
-    logger = setup_logger("test_logger", "test.log")
-    # compare = JsonCompare(args.python_file, args.matlab_file, logger)
-    compare = JsonCompare("./data.json", "./matlabtest.json", logger=logger)
+    logger = setup_logger("CompareLog", "run-01.log")
+    compare = JsonCompare(args.python_file, args.matlab_file, logger)
+    # compare = JsonCompare("./data.json", "./matlabtest.json", logger=logger)
     compare.compare_files()
 
     # print(f"python File Path {args.python_file}")

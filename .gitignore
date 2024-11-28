@@ -1,0 +1,5 @@
+*.json
+*.vtk
+__pycache__/
+jul/
+*.log

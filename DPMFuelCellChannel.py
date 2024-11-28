@@ -3,6 +3,7 @@ import matplotlib.pyplot as plt
 from scipy.sparse import coo_matrix, triu
 import matplotlib.pyplot as plt
 import csv
+from export_namespace import export_namespace_to_json
 
 
 # Model initialisation
@@ -14,7 +15,7 @@ repeatmax = 1
 for repeat in range(repeatmax):
     sid = repeat
 
-    print(f"Starting Run Number: {1}") # TODO replace the 1 with repeat later
+    print(f"Starting Run Number: {repeat}") # TODO replace the 1 with repeat later. DONE
     # Those variables are used for the control of the program, currently those are only
     # 1/0 values. TODO: Replace it with Boolean values
     # TODO: check clear variables
@@ -202,7 +203,7 @@ for repeat in range(repeatmax):
     muw = 0.0006539                         # viscosity of water (kg m-2 s-1)
     Mw = 0.018                              # molecular mass kg/mol
 
-
+    export_namespace_to_json("python-01-L206.log", locals())
     # ========== Initialise Species Matrix (Transport) ========== 
     # T, O2, H20
 

@@ -255,7 +255,7 @@ mug = (1.691*10^-5)+(4.984*10^-8.* (T-273)) -(3.187*10^-11 .* (T-273).^2)+(1.319
 hlv =((-2.5464.*D(:,27))+2503.6).*1000;           % latent heat of vaporisation/condensation (kJ/kg)
 muw = 0.0006539;                                  % viscosity of water (kg m-2 s-1)
 Mw = 0.018;                                       % molecular mass kg/mol
-
+exportWorkspaceToJSON("matlab-01-L258.json");
 % =========== Initialise Species Matix (Transport) =====================
 %T,O2,H20
 

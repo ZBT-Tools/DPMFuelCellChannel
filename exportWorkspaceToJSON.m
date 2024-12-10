@@ -26,10 +26,13 @@ function exportWorkspaceToJSON(filename)
         if isa(varValue, 'function_handle')
             % Convert function handle to string
             workspaceStruct.(varName) = func2str(varValue);
+        elseif issparse(varValue)
+            workspaceStruct.(varName) = full(varValue);
         else
             % Directly store other variable types
             workspaceStruct.(varName) = varValue;
         end
+        
     end
     
     % Encode struct to JSON

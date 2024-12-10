@@ -88,7 +88,7 @@ for repeat in range(repeatmax):
     Ps = Psat(T)                # Initialising Psat in domain
     Pv = RHd * Ps               # Initialising vapour pressure in domain
     Pvin = RHi * Psat(Tin)      # Calculating water vapor pressure in inlet
-    CWin = Pvin / (8.314 * Tin) # Calculating water concention inlet (mol / m3)
+    Cwin = Pvin / (8.314 * Tin) # Calculating water concention inlet (mol / m3)
     Cw = Pv / (8.314 * T)       # Determine water concentration in domain (mol / m3)
     xw = Pv / Pin               # Water mol fraction
     # TODO Check the size of the expression, it's confusing if it is a scalar or an array
@@ -113,11 +113,13 @@ for repeat in range(repeatmax):
     #Rpmax = 100e-6             # maximum pore radius (VoF compare) commented out in the orignal
     # create a seed for replication, the original matlab code does not include a seed
     np.random.seed(42)
-    xp = np.random.rand(npores) * (W-2 * Rpmax) + Rpmax # x coord of poores ensures no pore touches wall due to Rpmax
+    # xp = np.random.rand(npores) * (W-2 * Rpmax) + Rpmax # x coord of poores ensures no pore touches wall due to Rpmax
+    xp = np.linspace(Rpmax, W - Rpmax, npores) # adjust for debugging
     # xp = np.random.rand(npores) * W   # x coord of pores (random)  - commented out in original file
     # xp = np.ones(npores) * (W / 2)    # x coord of pores (ordered) - commented out in original file
     yp = np.zeros(npores)       # y coord of pores (set to zero)
-    zp = np.random.rand(npores) * (L / 1.0005) # z coord of pores (random along channel)
+    #zp = np.random.rand(npores) * (L / 1.0005) # z coord of pores (random along channel)
+    zp = np.linspace(0,1, npores) * (L / 1.0005) # adjust for debuggin
     #zp = np.ones(npores) * L / 2   # z coord of pores (ordered)
     # TODO: include the lines for reading the csv
 
@@ -181,6 +183,7 @@ for repeat in range(repeatmax):
     # with original pore values saved in Dorig TODO: Make the storage model in Matlab clear
     Dorig = np.asarray([Vd, flow_l, xp, yp, zp, E, Rd, Rc, Rp, h, b, Lc, Ld, As, Ac, Lad, A_surf, A_sl, v_evap, u_d, u_i, u_ac, Fdrag, Fadhesion, theta_app, hlim, Td])
     D = Dorig.transpose() # save pore injection conditions in Dorig
+
     Dorig = Dorig.transpose()
     # D is the main 70x27 array. Each Line is one droplet (so 70 lines) and this keep track of the changes
     # while Dorig uses the start values
@@ -198,12 +201,12 @@ for repeat in range(repeatmax):
     rhog = Pin / (287.058 * T)              # density of air (kg/m3)
     kg = (1.97*10**(-4)) * (T**0.858)       # thermal conductivity of air (W m-1 K-1)
     alphag = kg / (Cpg * rhog)              # thermal diffusivity of air (W m-1 K-1)
-    mug = (1.691 * 10**(-5)) + (4.984*10**-8 * (T-273)) - (3.187*10**-11 * (T - 273)**2) + (1.318*10**-14 * (T-273)**3) # kg m-2 s-1
-    klv = ((-2.5464 * D[:, 26]) + 2503.6) * 1000 # latent heat of vaporisation / condensation (KJ / kg) TODO This will result in a bug, since it access D
+    mug = (1.691 * 10**(-5)) + (4.984*10**-8 * (T-273)) - (3.187*10**(-11) * (T - 273)**2) + (1.319*10**-14 * (T-273)**3) # kg m-2 s-1
+    hlv = ((-2.5464 * D[:, 26]) + 2503.6) * 1000 # latent heat of vaporisation / condensation (KJ / kg) TODO This will result in a bug, since it access D
     muw = 0.0006539                         # viscosity of water (kg m-2 s-1)
     Mw = 0.018                              # molecular mass kg/mol
 
-    export_namespace_to_json("python-01-L206.json", locals())
+    
     # ========== Initialise Species Matrix (Transport) ========== 
     # T, O2, H20
 
@@ -254,7 +257,7 @@ for repeat in range(repeatmax):
     ## Balacne Viscous, Intertial and Capilaary Shear Forces (Film Formation == 1)
 
     Ca = uin * mug[0] / sigma
-    A = (rhoa * (uin**2)) / (5 * sigma * (1-np.cos(theta_wall)))
+    A = (rhoa * (uin**2)) / (4 * sigma * (1-np.cos(theta_wall)))
     # coefficients for equation
     a = A
     b = 1 + (3 * Ca * H /(1- np.cos(theta_wall))) - (2 * A * H)
@@ -321,13 +324,13 @@ for repeat in range(repeatmax):
     t = 0                                       # initial time
     time_value =0                               # time coutner
     nwrite = 2                                  # change number to change write interval
-    write_precision = 1 * 10**(nwrite)
+    write_precision = 1 * 10**(-nwrite)
     timer_tic = 0                               # NR: What's that?
     timer_tic_coal = 0
     courant = 0.1
     visualiseDropletCounter = 0
 
-
+    
     ## Start time Intergration
     for tt in range(10): # maximum time loop
         # Initialise simulation with droplets already present
@@ -374,8 +377,9 @@ for repeat in range(repeatmax):
             break
         ic += 1
         plotlimcounter += 1
-
+        
         if transport == 1: # solves trasnport equations if transport == 1
+            # This is in the standard set up not used
             # transport of water vapour explicit
             Cwn = Cw
             Tn = T
@@ -407,7 +411,7 @@ for repeat in range(repeatmax):
 
             # oxygen concentration
             # Co2n[:, 0] + dt * ((uin * oin - u_a[:, 0] * Co2n[:,0] / dz) - dt *(Do2 * ((Oin -2 * Co2n[:,0] + Co2n[:, 1]) / dz**2) - dt * (((current_density * W * dz) / (4 * 96487) / (H * W *dz)) # missing brackets
-            Co2[:,0] = oin
+            Co2[:,0] = Oin
             # Co2[:, 0] = Co2n[:, 0] + 2 dt * ((uin * Oin - u_a[:, 0] * Co2n[:, 0]) / dz) - dt * Do2 * (( Oin - 2 * Co2n[:, 0] + Co2n[:, 1]) / dz**2) - dt * (((current_density * W * dz) / (4 * 96487)) / (H * W * dz))
             
             Co2[:, -1] = Co2n[:, -2]
@@ -478,7 +482,7 @@ for repeat in range(repeatmax):
         D[(D[:, 5] == 7), 19] = uin
         D[D[:, 19] > uin, 19] = uin
         D[:, 4] = D[:, 4] + D[:, 19] * dt                     # z position update
-
+        
         ## ========== After water injection, update classifications ==========
     
         # Hier wird eine Fall Unterscheidung gemacht
@@ -490,7 +494,7 @@ for repeat in range(repeatmax):
         mask1 = D[:, 0] > 0 
         mask2 = D[:, 5] == 0
         mask = mask1 & mask2
-        D[mask, 5] == 1 # finds all droplets with volume and assigns as amerging (1)
+        D[mask, 5] = 1 # finds all droplets with volume and assigns as amerging (1)
         # D[D[:,0] > 0 & D[:, 5]== 0, 5] = 1             
 
         mask1 = D[:, 5] == 2
@@ -566,13 +570,14 @@ for repeat in range(repeatmax):
         water_cond = np.sum(D[water_removed], 0) # new addition, track water removed
         newmatrix = np.where(D[:, 4] - D[:, 12] < L)
         D = D[newmatrix, :]
+        D = D[0, :, :] # Adjust the shape, why does it happen?
 
         # timing in matlab
         # timetest[ic, 1] = toc
         # tic
 
         ## ========== Coalescence Algorithm ========== 
-
+        
         if coalescence == 1:
             timer_tic_coal += 1
             timer_tic_coal = 1       # Das Ergibt keinen Sinn
@@ -600,17 +605,18 @@ for repeat in range(repeatmax):
 
                     # The next step would be to determine the distance between centers of all droplets, depending on what your `D` array represents.
 
-                    s = np.sqrt((D[ij[k,0], 2] - D[ij[k,1], 2])**2 + (D[ij[k,0], 4] - D[ij[k,1], 4])**2)
+                    s = np.sqrt((D[ij[k,0], 2] - D[ij[k,1], 2])**2 + (D[ij[k,0], 3] - D[ij[k,1], 3])**2 + (D[ij[k,0], 4] - D[ij[k,1], 4])**2)
                     # determine sum of radii
                     DR = D[ij[k,0], 6] + D[ij[k,1], 6]
                     # special case for film flow because R is very large
-                    film_index = np.where(D[ij[k,0], 5] == 6 & D[ij[k,0], 6] == 6) # Why is here a double logical?
+                    mask = (D[ij[k,0], 5] == 6) & (D[ij[k,0], 6] == 6)
+                    film_index = np.where(mask) # Why is here a double logical?
                     DR[film_index] = (D[ij[film_index, 0], 12] / 2) + (D[ij[film_index, 1], 12]/2)
 
                     # mark pair for coalescence
                     coal = np.argwhere(DR > s)      # find row coordination for coalescing pair
                     d1 = ij[coal, 0]                # colescing pair d1
-                    d2 = ij[coal, 2]                # coaelescing pair d2
+                    d2 = ij[coal, 1]                # coaelescing pair d2
                     ik = 0
 
                     # for all colliding droplets
@@ -667,19 +673,26 @@ for repeat in range(repeatmax):
 
                     # D now contains the updated droplet data
 
-                    if np.min(ik.shape) == 0:
-                        del Dn
-                        del volumes
-                        del coal
-                        del d1, d2
-                        del s, G, K, ij, k
+                    # if np.min(ik.shape) == 0:
+                    if ik == 0:
+                        if "Dn" in locals():
+                            del Dn
+                        if "dvolumes" in locals():
+                            del dvolumes
+                        if "coal" in locals():
+                            del coal
+                        if "d1" in locals() and "d2" in locals():
+                            del d1, d2
+                        if "s" in locals() and "G" in locals() and "K" in locals() and "ij" in locals() and "k" in locals():
+                            del s, G, K, ij, k
+                        # An der nachfolgenden Zeile vermute ich einen Bug
                         D = D[D[:,1] != 0, :]
                     timer_tic_coal = -1
             # emergence algorithm
 
             #timetest(ic,2)= toc
             #ic
-
+            # export_namespace_to_json("python-07a-L694.json", globals())
             i_e = 0  # Initialize emergence index
 
             # Loop through all points in zp
@@ -713,8 +726,8 @@ for repeat in range(repeatmax):
             
             # Replace NaNs with 0
             D = np.nan_to_num(D)
-            # TODO why is D an 3 dimensional Array now with only one entry in the first dimension?
-            D = D[0, :, :]
+            # TODO why is D an 3 dimensional Array now with only one entry in the first dimension? Fixed already
+            #D = D[0, :, :]
 
             # Remove rows where all elements are zero
             # D = D[~np.all(D == 0, axis=1)]
@@ -732,7 +745,7 @@ for repeat in range(repeatmax):
             if "D_emerge" in globals():
                 del D_emerge
             del pore_cover, dr2, s2
-            
+            export_namespace_to_json("python-07-L739.json", locals())
             # create Droplet Classes
             D0 = np.where(D[:, 5] == 0)         # Find all droplets that use equation 0
             D1 = np.where(D[:, 5] == 1)         # Find all droplets that use stage 1

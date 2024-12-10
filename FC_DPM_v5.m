@@ -117,7 +117,7 @@ Active_Area = (L*W)*2;                       % Active Area (L*W) + 2 half channe
 Active_Area = 1.5125e-05;                    % Or specify cell cross-section
 %current = OPC(repeat,1)*Active_Area;        % Specify current externally
 current = 10000*Active_Area;                 % Operating current (must change numerical value)
-current_density = current/Active_Area;       % Current density based on active area
+ current_density = current/Active_Area;       % Current density based on active area
 
 % Operating Parameters needed for transport algorithm
 xo2 = 0.21;                                 % fraction of O2
@@ -160,11 +160,13 @@ npores=round(7*(W*L*1000000));                              % set number of inje
 
 Rpmax = (50e-6)/2;                                % maximum pore radius                                
 %Rpmax = 100e-6;                                  % maximum pore radius (VoF compare)
-xp = rand(npores,1).*(W-(2.*Rpmax)) + Rpmax;      % x coord of pores ensures no pore touches wall due to Rpmax
+%xp = rand(npores,1).*(W-(2.*Rpmax)) + Rpmax;      % x coord of pores ensures no pore touches wall due to Rpmax
+xp = linspace(Rpmax, W - Rpmax, npores)';          % adjust for debugging
 %xp = rand(npores,1)*(W);                         % x coord of pores (random)
 %xp = ones(npores,1)*(W/2);                       % x coord of pores (ordered)
 yp = zeros(npores,1);                             % y coord of pores (set to zero)
-zp = rand(npores,1)*(L/1.0005);                   % z coord of pores (random along channel)
+%zp = rand(npores,1)*(L/1.0005);                   % z coord of pores (random along channel)
+zp = linspace(0, 1, npores)' * (L / 1.0005);      % adjust for debugging
 %zp = ones(npores,1)*(L/2);                       % z coord of pores (ordered)
 %set_pore_points                                  % externally set pore locations from .csv
 %VoF_Straight_Pores_2                             % Sets pore data for VOF comparison simulation
@@ -255,7 +257,7 @@ mug = (1.691*10^-5)+(4.984*10^-8.* (T-273)) -(3.187*10^-11 .* (T-273).^2)+(1.319
 hlv =((-2.5464.*D(:,27))+2503.6).*1000;           % latent heat of vaporisation/condensation (kJ/kg)
 muw = 0.0006539;                                  % viscosity of water (kg m-2 s-1)
 Mw = 0.018;                                       % molecular mass kg/mol
-exportWorkspaceToJSON("matlab-01-L258.json");
+
 % =========== Initialise Species Matix (Transport) =====================
 %T,O2,H20
 
@@ -314,6 +316,7 @@ df=@(h)  (a.*h.^2).*3 + (b.*h).*2 + c;
      f1_error=1e-9;
 iter=0;
 w=0.7;
+
      while sqrt(abs(transpose(holde-hnew)*(holde-hnew)))>1e-12 %solving the height equation equation (Newton iterations)
          hnew=h1 - (w.*df(h1)).\f(h1);
          holde=h1;
@@ -407,8 +410,6 @@ for tt=0:1:100000000000 %maximum time loop
 tic;         
 ic = ic + 1;                     % iteration counter
 plotlimcount = plotlimcount + 1; % plotting iteration counter
-
-
 
 if transport==1 %solves transport equations if transport ==1
 %transport of water vapour explicit
@@ -703,6 +704,8 @@ if timer_tic_coal == 1
  clear coal
  clear d1 d2
  clear s G K ij k
+ % Ich vermute, dass hier ein Bug vorliegt, dass bei der Übersetzung nach
+ % Python es an dieser Stelle zu Problemen kam
  D = D(any(D,2),:); 
  end
  D((D(:,3)==0 & D(:,4)==0 & D(:,5)==0),:) = D((D(:,3)==0 & D(:,4)==0 & D(:,5)==0),:).*0; %added 26/06/2020 fixes coalescence problem
@@ -716,7 +719,7 @@ end
   timetest(ic,2)=toc;
 
   %% emergence algorithm
-
+exportWorkspaceToJSON("matlab-07a-L722.json");
   tic 
   i_e=0;
   
@@ -755,6 +758,7 @@ end
  
   %% Create Droplet Classes
   tic
+  exportWorkspaceToJSON("matlab-07-L759.json");
   D0 = find(D(:,6)==0); %Find all droplets that use equation 0
   D1 = find(D(:,6)==1); %Find all droplets that use stage 1
   D2 = find(D(:,6)==2); %Find all droplets that use stage 2

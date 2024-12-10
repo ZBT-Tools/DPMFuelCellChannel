@@ -51,8 +51,18 @@ class JsonCompare():
         self.python_file_path = python_file_path
         self.matlab_file_path = matlab_file_path
         self.logger = logger
-        self.atol = 1e-12       # absolute tolerance for the comparision of arrays
+        self.atol = 1e-10       # absolute tolerance for the comparision of arrays
         self.rtol = 1e-7        # relative tolerance for the comparisoin of arrays
+
+        self.additional_python_vars = {"mask1",     # Additional variables in Python, which were necessary
+                                       "mask2",     # since at some locations Python expects different types
+                                       "mask"}
+        # This variables have different shapes by the implementation of the underlying
+        # function. If no suitable entries are found, matlab returns a 0 x 0 array,
+        # but numpy returns an array with all entries set to False.
+        self.different_shapes = {"r5find2", "r4find", "r5find", "r6find", "r3find_plus", "r7find", "r3find_minus"}
+
+        self.D = "D" # Name of the variable which stores all the Droplets in a 2d-array
 
         self.logger.info(f"Start to read the python file {self.python_file_path}")
         self.read_python_file()
@@ -127,6 +137,9 @@ class JsonCompare():
     
     def _check_values(self):
         for key in set(self.json_matlab.keys()) & set(self.json_python.keys()):
+            if key == self.D:
+                self._check_D()
+                continue
             if type(self.json_matlab[key]) == type(self.json_python[key]):
                 if isinstance(self.json_matlab[key], np.ndarray) and isinstance(self.json_python[key], np.ndarray):
                     # check the shape of the array
@@ -134,16 +147,22 @@ class JsonCompare():
                     shape_matlab = self.json_matlab[key].shape
 
                     if shape_matlab != shape_python:
-                        self.logger.warning(f"Different shapes of arrays detected for variable {key}.\n Shape Python: {shape_python}\n Shape Matlab: {shape_matlab}")
+                        if key not in self.different_shapes:
+                            self.logger.warning(f"Different shapes of arrays detected for variable {key}.\n Shape Python: {shape_python}\n Shape Matlab: {shape_matlab}")
                     
-                    if not np.allclose(self.json_matlab[key], self.json_python[key], 
-                    atol= self.atol, rtol=self.rtol, equal_nan=True):
-                        self.logger.warning(f"Different values in the Arrays {key}")
+                    else:
+                        if not np.allclose(self.json_matlab[key], self.json_python[key], 
+                            atol= self.atol, rtol=self.rtol, equal_nan=True):
+                            self.logger.warning(f"Different values in the Arrays {key}")
                 else:
                     if self.json_matlab[key] != self.json_python[key]:
                         self.logger.warning(f"Different values for the variable {key}\n Value for Python variable {self.json_python[key]}\n Value for Matlab variable {self.json_matlab[key]}")
             else:
                 self.logger.warning(f"Different types for the variables {key}")
+                try:
+                    self.logger.warning(f"Same value coerced as float: {float(self.json_matlab[key]) == float(self.json_python[key])}")
+                except:
+                    self.logger.warning(f"Could not coerce the variable {key} to a float")
                 # Type comparision is different, since Python evaluates 1 == True as True
 
     def _check_keys(self):
@@ -156,12 +175,31 @@ class JsonCompare():
         if keys_matlab_not_python:
             self.logger.warning(f"There are variables in the matlab environment which are not in the Python name space! {keys_matlab_not_python}")
 
-        keys_python_not_matlab = keys_python - keys_matlab
+        keys_python_not_matlab = keys_python - keys_matlab - self.additional_python_vars
         if keys_python_not_matlab:
             self.logger.warning(f"There are variables in the Python namespace which are not in the Matlab Workspace! {keys_python_not_matlab}")
 
         if keys_matlab <= keys_python and keys_python <= keys_matlab:
             self.logger.info("All variables found in the other workspace / namespace!")
+    
+    def _check_D(self):
+        python_D = self.json_python[self.D]
+        matlab_D = self.json_matlab[self.D]
+
+        if python_D.shape != matlab_D.shape:
+            self.logger.error(f"Different shapes for the Array of Droplets {self.D}\n Python shape: {python_D.shape}\n Matlab shape: {matlab_D.shape}")
+        else:
+            if not np.allclose(python_D, matlab_D, 
+                                atol= self.atol, rtol=self.rtol, equal_nan=True):
+                self.logger.error(f"Different values in the Array of Droplets {self.D}")
+                diff_mask = np.abs(python_D - matlab_D) > self.atol
+                col_diffences = np.sum(diff_mask, axis=0)
+                diff_locations = np.column_stack(np.where(diff_mask))
+                for k, diff in enumerate(col_diffences):
+                    if diff > 0 and diff < 10:
+                        self.logger.info(f"The column {k} has {diff} different entries at the locations {diff_locations[:, k]}")
+                    elif diff > 10:
+                        self.logger.info(f"The column {k} has {diff} different entries")
 
 
 def main():

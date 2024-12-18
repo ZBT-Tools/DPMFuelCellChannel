@@ -25,7 +25,8 @@ function exportWorkspaceToJSON(filename)
         % Check if the variable is a function handle
         if isa(varValue, 'function_handle')
             % Convert function handle to string
-            workspaceStruct.(varName) = func2str(varValue);
+            continue;
+            %workspaceStruct.(varName) = func2str(varValue);
         elseif issparse(varValue)
             workspaceStruct.(varName) = full(varValue);
         else

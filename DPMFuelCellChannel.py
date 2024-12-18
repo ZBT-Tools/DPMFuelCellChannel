@@ -24,7 +24,7 @@ for repeat in range(repeatmax):
     serpentine_plot = 0         # Vtk plotting in serpentine arrangement
     coalescence = 1             # Droplet colision and merge Algorithm
 
-    transport = 0               # Transport Algorithm on (1 for on) (IN PROGRESS) TODO: What is this?
+    transport = 1               # Transport Algorithm on (1 for on) (IN PROGRESS) TODO: What is this?
     evaporation = 0             # Evaporation Algorithm on (1 for on) (IN PROGRESS) TODO: What is this?
     condensation = 0            # Condensation Algorithm (IN PROGRESS) TODO: Does it need to be included?
     film_formation = 1          # Film Formation Regime (1 for on)
@@ -383,46 +383,48 @@ for repeat in range(repeatmax):
             # transport of water vapour explicit
             Cwn = Cw
             Tn = T
-            Co2n = Co2
+            Co2n = np.copy(Co2)
             V_airn = V_air
-            i = np.arange(start=1, stop=Cz.size, step=1)
-            Cw[:, i] = Cwn[:, i] + dt * ((u_a[:, i-1] * Cwn[:, i-1] - u_a[:, i] * Cwn[:, i]) / dz) + dt * (Dh2o[:,i] * ((Cwn[:, i-1] - 2*Cwn[:, i] + Cwn[:, i+1]) / dz**2))
+            i = np.arange(start=1, stop=Cz.size-1, step=1)
+            # Cw[:, i] = Cwn[:, i] + dt * ((u_a[:, i-1] * Cwn[:, i-1] - u_a[:, i] * Cwn[:, i]) / dz) + dt * (Dh2o[:,i] * ((Cwn[:, i-1] - 2*Cwn[:, i] + Cwn[:, i+1]) / dz**2))
+            Cw[i] = Cwn[i] + dt * ((u_a[i-1] * Cwn[i-1] - u_a[i] * Cwn[i]) / dz) + dt * (Dh2o[i] * ((Cwn[i-1] - 2*Cwn[i] + Cwn[i+1]) / dz**2))
 
             # Transport of temperature
             # TODO
 
             # Transport of Oxygen
-            Co2[:,i] = Co2n[:, i] + dt * ((u_a[:, i-1] * Co2n[:, i-1] - u_a[:, i] * Co2n[:, i] / dz) + dt * (Do2 * (Co2n[:, i-1] - 2 * Co2n[:, i] + Co2n[:, i+1] / dz**2))) - dt * (((current_density * W * dz) / (4 * 96487)) / (H * W *dz))
+            # Co2[:,i] = Co2n[:, i] + dt * ((u_a[:, i-1] * Co2n[:, i-1] - u_a[:, i] * Co2n[:, i] / dz) + dt * (Do2 * (Co2n[:, i-1] - 2 * Co2n[:, i] + Co2n[:, i+1] / dz**2))) - dt * (((current_density * W * dz) / (4 * 96487)) / (H * W *dz))
+            Co2[i] = Co2n[i] + dt * ((u_a[i-1] * Co2n[i-1] - u_a[i] * Co2n[i]) / dz) + dt * (Do2 * (Co2n[i-1] - 2 * Co2n[i] + Co2n[i+1]) / dz**2) - dt * (((current_density * W * dz) / (4 * 96487)) / (H * W *dz))
 
             # Droplet temperatuer update D[:, 27] = Td
 
             # Boundary condition update
-            T[:, 0] = Tin
+            T[0] = Tin
             # T[:,0] = Tn[:,0] + dt * ((uin * Tin - u_a[:,0] * Tn[:,0]) / dz) - alphag[:,0] * ((Tin - 2*Tn[:,0] + Tn[:, 1]) / dz**2) * dt
             # T[:,-1] = Tn[:, -1] + dt * ((u_a[:, -2] * Tn[:, -2] - u_a[:, -1] * Tn[:, -1]) / dz) - alphag[:, -1] * (( Tn[:, -2] - 2 * Tn[:, -1] + Tn[:, -1]) / dz**2) * dt
-            T[:, -1] = T[:, -2]
+            T[-1] = T[-2]
 
             # water vapour
-            Cw[:,0] = Cwin
+            Cw[0] = Cwin
             # TODO Insert intended out commented lines which do not make any sense
 
-            Cw[:, -1] = Cwn[:, -2]
+            Cw[ -1] = Cwn[-2]
             # Cw[:, -1] = Cwn[:, -1] + dt * ((u_a[:, -2] * Cwn[:, -2] - u_a[:, -1] * Cwn[:, -1] / dz) - dt * (Dh2o[:, -1] * ((Cwn[:, -2] - 2* Cwn[:, -1] + Cwn[:, -1]) / dz**2)) 
 
             # oxygen concentration
             # Co2n[:, 0] + dt * ((uin * oin - u_a[:, 0] * Co2n[:,0] / dz) - dt *(Do2 * ((Oin -2 * Co2n[:,0] + Co2n[:, 1]) / dz**2) - dt * (((current_density * W * dz) / (4 * 96487) / (H * W *dz)) # missing brackets
-            Co2[:,0] = Oin
+            Co2[0] = Oin
             # Co2[:, 0] = Co2n[:, 0] + 2 dt * ((uin * Oin - u_a[:, 0] * Co2n[:, 0]) / dz) - dt * Do2 * (( Oin - 2 * Co2n[:, 0] + Co2n[:, 1]) / dz**2) - dt * (((current_density * W * dz) / (4 * 96487)) / (H * W * dz))
             
-            Co2[:, -1] = Co2n[:, -2]
+            Co2[-1] = Co2n[-2]
             # Co2[:, -1] = Co2n[:, -1] + dt * ((u_a[:, -2] * Co2n[:, -2] - u_a[:, -1] * Co2n[:, -1] / dz) - dt * Do2 * ((Co2n[:, -2] - 2 * Co2n[:, -1] + Co2n[:, -1]) / dz**2) - dt * (((current_density * W * dz) / (4 * 96487)) / (H * W *dz)
 
             # volume balance
-            i = np.arange(1, Cz.size, step=1)
-            V_air[:,0] = V_air[:,0] + V_air_in - V_air[:, 1] - dt * (((current_density * W * dz) / (4 * 96387)) * (8.314 * T[:, 0] / P[:, 0]))
-            V_air[:, i] = V_air[:, i] + V_air[:, i-1] - V_air[:, i+1] - dt * (((current_density * W * dz) / (4 * 96487)) * (8.314 * T[:, i] / P[:, i]))
+            i = np.arange(1, Cz.size-1, step=1)
+            V_air[0] = V_air[0] + V_air_in - V_air[1] - dt * (((current_density * W * dz) / (4 * 96387)) * (8.314 * T[0] / P[0]))
+            V_air[ i] = V_air[i] + V_air[i-1] - V_air[i+1] - dt * (((current_density * W * dz) / (4 * 96487)) * (8.314 * T[i] / P[i]))
 
-            V_air[:, -1] = V_air[:, -1] + V_air[:, -2] - V_air[:, -1] - dt * (((current_density * W * dz) / (4 * 96487 )) * (8.314 * T[:, -1] / P[:, -1]))
+            V_air[-1] = V_air[-1] + V_air[-2] - V_air[-1] - dt * (((current_density * W * dz) / (4 * 96487 )) * (8.314 * T[-1] / P[-1]))
 
             uaprox = V_air / (H * W)
             #Ps = Psat(T)
@@ -745,26 +747,26 @@ for repeat in range(repeatmax):
             if "D_emerge" in globals():
                 del D_emerge
             del pore_cover, dr2, s2
-            export_namespace_to_json("python-07-L739.json", locals())
+            
             # create Droplet Classes
-            D0 = np.where(D[:, 5] == 0)         # Find all droplets that use equation 0
-            D1 = np.where(D[:, 5] == 1)         # Find all droplets that use stage 1
-            D2 = np.where(D[:, 5] == 2)         # Find all droplets that use stage 2
-            D3 = np.where(D[:, 5] == 3)         # Find all droplets that use stage 3
-            D4 = np.where(D[:, 5] == 4)         # Find all droplets that use stage 4
-            D5 = np.where(D[:, 5] == 5)         # Find all droplets that use stage 5
-            D6 = np.where(D[:, 5] == 6)         # Find all droplets that use stage 6
-            D7 = np.where(D[:, 5] == 7)         # Find all droplets that use stage 7
+            D0 = np.where(D[:, 5] == 0)[0]         # Find all droplets that use equation 0
+            D1 = np.where(D[:, 5] == 1)[0]         # Find all droplets that use stage 1
+            D2 = np.where(D[:, 5] == 2)[0]         # Find all droplets that use stage 2
+            D3 = np.where(D[:, 5] == 3)[0]         # Find all droplets that use stage 3
+            D4 = np.where(D[:, 5] == 4)[0]         # Find all droplets that use stage 4
+            D5 = np.where(D[:, 5] == 5)[0]         # Find all droplets that use stage 5
+            D6 = np.where(D[:, 5] == 6)[0]         # Find all droplets that use stage 6
+            D7 = np.where(D[:, 5] == 7)[0]         # Find all droplets that use stage 7
 
             # Separate Droplets based on class
-            F0 = D[D0, :]
-            F1 = D[D1, :]
-            F2 = D[D2, :]
-            F3 = D[D3, :]
-            F4 = D[D4, :]
-            F5 = D[D5, :]
-            F6 = D[D6, :]
-            F7 = D[D7, :]
+            F0 = D[D0]
+            F1 = D[D1]
+            F2 = D[D2]
+            F3 = D[D3]
+            F4 = D[D4]
+            F5 = D[D5]
+            F6 = D[D6]
+            F7 = D[D7]
 
             ## Update Droplet Geometric Parameters
             # F[:, 16] = np.pi * Rpmax**2       # Surface Area GDL coverage
@@ -789,15 +791,15 @@ for repeat in range(repeatmax):
                 F1_As = lambda R, h: 2 * np.pi * R * h              # surface area
                 F1_Ac_90 = lambda R, theta_app: np.pi * R**2 - ((R**2 / 2) * ((2 * (np.pi - theta_app)) - np.sin(2 * (np.pi - theta_app))))
 
-                while np.sqrt(np.abs(np.transpose(holde-hnew) * (holde-hnew))) > 1e-9:
+                while np.sqrt(np.abs(np.transpose(holde-hnew) @ (holde-hnew))) > 1e-9:
                     # solving the height equation using the newton method
-                    hnew = h1 - np.linalg.solve(np.eye(len(D1)) @ F1_J(F1[:, 8], h1), F1_1(F1[:, 8], h1, F1[:, 0]))
+                    hnew = h1 - np.linalg.solve(F1_J(F1[:, 8], h1) * np.eye(D1.size), F1_1(F1[:, 8], h1, F1[:, 0]))
                     holde = h1
                     h1 = hnew
                 # end of while loop
 
                 F1[:, 9] = hnew                     # update height
-                F1[:, 7] = F1_R(F1[:, 0], F[:, 9])  # update radius of curvature
+                F1[:, 7] = F1_R(F1[:, 0], F1[:, 9])  # update radius of curvature
 
 
                 # Find the indices where the radius is greater than the height
@@ -843,8 +845,7 @@ for repeat in range(repeatmax):
                 # Liquid-solid shear area
                 F1[:, 17] = np.pi * F1[:, 8]**2                                    
                 # end of the loop
-
-            if F1.size != 0:
+            if F2.size != 0:
                 # Analytical Geometry equation for R as function of V
                 # (V = 4/3 * np.pi * R**3 + (2 + np.cos(theta)(1-np.cos(theta))**2
                 # Finding Radius of Curvature
@@ -1248,9 +1249,9 @@ for repeat in range(repeatmax):
 
             # Clear variables (optional, though usually not needed in Python)
             del F1, F2, F3, F4, F5, F6, F7, F0
-
+            
             # ========== Force Balance ========== 
-            # First finde projected cross sectional area defined from classes
+            # First find projected cross sectional area defined from classes
             # Update values where condition D(:,15) > (H*W)
             D[D[:, 14] > (H * W), 14] = (H * W)  
 
@@ -1352,7 +1353,7 @@ for repeat in range(repeatmax):
             DP = np.nan_to_num(DP, nan=0.0, posinf=0.0, neginf=0.0)
             DP = np.abs(DP)
 
-            TotalP = np.sum(DPsinglephase) * np.sum(DP)
+            TotalP = np.sum(DPsinglephase) + np.sum(DP)
 
             Rel_perm = uin * mug[0] / TotalP
             perm = uin * mug[0] / np.sum(DPsinglephase)
@@ -1361,7 +1362,7 @@ for repeat in range(repeatmax):
             # commented lines 1296 - 1315
 
             # ==========  Evaporation ========== 
-
+            
             if evaporation ==1:
 
                 # Find where the location is less than the channel points
@@ -1464,7 +1465,7 @@ for repeat in range(repeatmax):
             # Initialise simulation with droplets already present
             # here are some lines commented out in the original code
             RH = ( Cw * 8.314 * T ) / Ps
-
+            export_namespace_to_json("python-12-L1466-transport-1.json", globals())
             # ========== Condensation (in PROGRESS) ========== 
             if condensation == 1:
             # Calculation of Cc and Vcond
@@ -1493,7 +1494,7 @@ for repeat in range(repeatmax):
 
             # Store values in S matrix. BUG WARNING: Is S already declared?
             # BUG ic is not working
-            S = np.zeros((ic, 4))
+                S = np.zeros((ic, 4))
             S[ic-1, 0] = t
             S[ic-1, 1] = TotalP
             S[ic-1, 2] = np.sum(V_evap)

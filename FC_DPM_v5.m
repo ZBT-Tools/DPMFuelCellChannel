@@ -76,7 +76,7 @@ vtk = 1;                              % Vtk plotting of results at each time ste
 vtkplot = 1;                          % how many iterations to skip for vtk saving
 serpentine_plot = 0;                  % Vtk plotting in serpentine arrangement (1 for on)
 coalescence = 1;                      % Droplet Collision and Merge Algorithm (1 for on)                   
-transport = 0;                        % Transport Algorithm on (1 for on) (IN PROGRESS)
+transport = 1;                        % Transport Algorithm on (1 for on) (IN PROGRESS)
 evaporation = 0;                      % Evaporation Algorithm on (1 for on) (IN PROGRESS)
 condensation = 0;                     % Condensation Algorithm (IN PROGRESS)
 film_formation = 1;                   % Film Formation Regime (1 for on)
@@ -719,7 +719,7 @@ end
   timetest(ic,2)=toc;
 
   %% emergence algorithm
-exportWorkspaceToJSON("matlab-07a-L722.json");
+
   tic 
   i_e=0;
   
@@ -758,7 +758,7 @@ exportWorkspaceToJSON("matlab-07a-L722.json");
  
   %% Create Droplet Classes
   tic
-  exportWorkspaceToJSON("matlab-07-L759.json");
+  
   D0 = find(D(:,6)==0); %Find all droplets that use equation 0
   D1 = find(D(:,6)==1); %Find all droplets that use stage 1
   D2 = find(D(:,6)==2); %Find all droplets that use stage 2
@@ -1406,7 +1406,7 @@ Ps=Psat(T);
 RH=(Cw.*8.314.*T)./Ps;
 
 %% =============== Condesnation (IN PROGRESS) =================
-
+exportWorkspaceToJSON("matlab-12-L1409-transport-1.json");
  if condensation==1
      
 Cc=(RH-1).*Psat(T)./8.314.*T;

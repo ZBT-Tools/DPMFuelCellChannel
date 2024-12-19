@@ -24,8 +24,8 @@ for repeat in range(repeatmax):
     serpentine_plot = 0         # Vtk plotting in serpentine arrangement
     coalescence = 1             # Droplet colision and merge Algorithm
 
-    transport = 1               # Transport Algorithm on (1 for on) (IN PROGRESS) TODO: What is this?
-    evaporation = 0             # Evaporation Algorithm on (1 for on) (IN PROGRESS) TODO: What is this?
+    transport = 0               # Transport Algorithm on (1 for on) (IN PROGRESS) TODO: What is this?
+    evaporation = 1             # Evaporation Algorithm on (1 for on) (IN PROGRESS) TODO: What is this?
     condensation = 0            # Condensation Algorithm (IN PROGRESS) TODO: Does it need to be included?
     film_formation = 1          # Film Formation Regime (1 for on)
     plug_formation = 1          # Plug Formation Regime (1 for on)
@@ -463,6 +463,7 @@ for repeat in range(repeatmax):
         if evaporation == 1:
             D[:, 26] = D[:, 26] + (h_conv * D[:, 13] * (Tbulk - D[:, 26])) / (rhow * D[:, 0] * Cpw) * dt - (hlv * (D[:, 18] * rhow) / (rhow * D[:, 0] * Cpw)) * dt
 
+        export_namespace_to_json("python-13-evaporation-1.json", globals())
         # TODO insert commented if condition with comments
 
         # this filters all the rows with positive entries in the first column
@@ -1364,9 +1365,10 @@ for repeat in range(repeatmax):
             # ==========  Evaporation ========== 
             
             if evaporation ==1:
-
+                export_namespace_to_json("python-14-evaporation-1.json", globals())
                 # Find where the location is less than the channel points
-                Location_Evap = D[:, 4] > Cz  
+                Location_Evap = np.transpose(np.reshape(D[:, 4], (1, np.size(D[:,4]))) > np.reshape(Cz, (11,1)))
+                # Location_Evap = D[:, 4] > Cz  
 
                 # Find the first True value in each row (i_evap)
                 i_evap = np.argmax(Location_Evap, axis=1)
@@ -1459,13 +1461,15 @@ for repeat in range(repeatmax):
 
                 hlv = ((-2.5464 * D[:, 26]) + 2503.6) * 1000  # Latent heat of vaporization/condensation
 
-                AverageRH[ic, :] = RH  # Update average relative humidity
+                # AverageRH[ic, :] = RH  # Update average relative humidity
+
+                export_namespace_to_json("python-15-evaporation-1.json", globals())
             # end of if condition of evaporation == 1
 
             # Initialise simulation with droplets already present
             # here are some lines commented out in the original code
             RH = ( Cw * 8.314 * T ) / Ps
-            export_namespace_to_json("python-12-L1466-transport-1.json", globals())
+            # export_namespace_to_json("python-12-L1466-transport-1.json", globals())
             # ========== Condensation (in PROGRESS) ========== 
             if condensation == 1:
             # Calculation of Cc and Vcond

@@ -76,8 +76,8 @@ vtk = 1;                              % Vtk plotting of results at each time ste
 vtkplot = 1;                          % how many iterations to skip for vtk saving
 serpentine_plot = 0;                  % Vtk plotting in serpentine arrangement (1 for on)
 coalescence = 1;                      % Droplet Collision and Merge Algorithm (1 for on)                   
-transport = 1;                        % Transport Algorithm on (1 for on) (IN PROGRESS)
-evaporation = 0;                      % Evaporation Algorithm on (1 for on) (IN PROGRESS)
+transport = 0;                        % Transport Algorithm on (1 for on) (IN PROGRESS)
+evaporation = 1;                      % Evaporation Algorithm on (1 for on) (IN PROGRESS)
 condensation = 0;                     % Condensation Algorithm (IN PROGRESS)
 film_formation = 1;                   % Film Formation Regime (1 for on)
 plug_formation = 1;                   % Plug Formation Regime (1 for on)
@@ -539,6 +539,7 @@ if evaporation==1
 D(:,27) = D(:,27) + (h_conv.*D(:,14).*(Tbulk - D(:,27))./(rhow.*D(:,1).*Cpw)).*dt...
                   - (hlv.*(D(:,19).*rhow)./(rhow.*D(:,1).*Cpw)).*dt;
 end
+exportWorkspaceToJSON("matlab-13-evaporation-1.json")
 
 % if D(:,1)<0
 %     break
@@ -1313,6 +1314,7 @@ DP(D(:,6)==7)=DPplug;
 %% ==================  Evaporation (IN PROGRESS) ====================
 
 if evaporation==1
+ exportWorkspaceToJSON("matlab-14-evaporation-1.json")
 % As=A(:,14) surface area of droplets
 % Find channel segments they are evaporating to
 % D(:,5) is z location
@@ -1396,8 +1398,8 @@ kg=(1.97*10^-4).*(T.^0.858);                    %thermal conductivity of air
 alphag=kg./(Cpg.*rhog);                         %thermal diffusivity of air
 mug= (1.691*10^-5)+(4.984*10^-8.* (T-273)) -(3.187*10^-11 .* (T-273).^2)+(1.319*10^-14 .* (T-273).^3);
 hlv =((-2.5464.*D(:,27))+2503.6).*1000;               %latent heat of vaporisation/condensation                  
-AverageRH(ic,:) = RH;
-
+%AverageRH(ic,:) = RH;
+exportWorkspaceToJSON("matlab-15-evaporation-1.json")
 %%Initialise simulation with droplets already present
 
 end
@@ -1406,7 +1408,7 @@ Ps=Psat(T);
 RH=(Cw.*8.314.*T)./Ps;
 
 %% =============== Condesnation (IN PROGRESS) =================
-exportWorkspaceToJSON("matlab-12-L1409-transport-1.json");
+%exportWorkspaceToJSON("matlab-12-L1409-transport-1.json");
  if condensation==1
      
 Cc=(RH-1).*Psat(T)./8.314.*T;

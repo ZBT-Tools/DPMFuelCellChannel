@@ -72,20 +72,20 @@ sid = repeat;
 disp(['Starting Run Number: ' num2str(sid)]) % output run number (to see on screen)
 
 clear D Time S RegimeSatSave Regime timetest % must clear to preallocate for next run
-vtk = 1;                              % Vtk plotting of results at each time step (1 for on)
-vtkplot = 1;                          % how many iterations to skip for vtk saving
+vtk = 0;                              % Vtk plotting of results at each time step (1 for on)
+vtkplot = 10;                          % how many iterations to skip for vtk saving
 serpentine_plot = 0;                  % Vtk plotting in serpentine arrangement (1 for on)
 coalescence = 1;                      % Droplet Collision and Merge Algorithm (1 for on)                   
-transport = 0;                        % Transport Algorithm on (1 for on) (IN PROGRESS)
-evaporation = 1;                      % Evaporation Algorithm on (1 for on) (IN PROGRESS)
-condensation = 0;                     % Condensation Algorithm (IN PROGRESS)
+transport = 1;                        % Transport Algorithm on (1 for on) (IN PROGRESS)
+evaporation = 0;                      % Evaporation Algorithm on (1 for on) (IN PROGRESS, UNREALISTIC RESULTS)
+condensation = 0;                     % Condensation Algorithm (IN PROGRESS) (NOT WORKING, SYNTAX ERROR)
 film_formation = 1;                   % Film Formation Regime (1 for on)
 plug_formation = 1;                   % Plug Formation Regime (1 for on)
 ct = 0;                               % iteration counter
-saveresults = 0;                      % turn on to save results in .csv and .vtk of final timestep
+saveresults = 1;                      % turn on to save results in .csv and .vtk of final timestep
 timeplot = 0;                         % if you want to see transient Saturation,WCR,pressure
 vdclimit = 2;                        % After how many iterations to plot the surface
-gridRes = 50;                         % maximum resolution for grid (slow plotting)
+gridRes = 10;                         % maximum resolution for grid (slow plotting)
 
 %% Model Initial & Boundary Conditions
 
@@ -365,8 +365,8 @@ courant = 0.1;
 visualiseDropletCounter = 0;
 
 %% Start Time Integration 
-for tt=0:1:100000000000 %maximum time loop
-
+for tt=0:1:24%100000000000 %maximum time loop
+    exportWorkspaceToJSON("matlab-dpm-start-" + num2str(tt) + "-L369.json")
 %%============= Initialise simulation with droplets already present ==============
  if t==0
 %     Example of introducing artificial droplets
@@ -432,7 +432,7 @@ Cw(:,i)=Cwn(:,i) + dt.*((u_a(:,i-1).*Cwn(:,i-1) - u_a(:,i).*Cwn(:,i))./dz)...
 % 
  Co2(:,i)=Co2n(:,i) + dt.*((u_a(:,i-1).*Co2n(:,i-1) - u_a(:,i).*Co2n(:,i))./dz)...
                     + dt.*(Do2.*((Co2n(:,i-1)- 2.*Co2n(:,i) + Co2n(:,i+1))./dz.^2))...
-                    - dt.*(((current_density.*W.*dz)/(4*96487))./(H*W*dz));
+                    - dt.*(((current_density.*W.*dz)/(4*96487))./(H*W*dz)); % 96487 Faraday Konstante
 
 % droplet temperature update D(:,27)=Td
 
@@ -539,7 +539,7 @@ if evaporation==1
 D(:,27) = D(:,27) + (h_conv.*D(:,14).*(Tbulk - D(:,27))./(rhow.*D(:,1).*Cpw)).*dt...
                   - (hlv.*(D(:,19).*rhow)./(rhow.*D(:,1).*Cpw)).*dt;
 end
-exportWorkspaceToJSON("matlab-13-evaporation-1.json")
+%exportWorkspaceToJSON("matlab-13-evaporation-1.json")
 
 % if D(:,1)<0
 %     break
@@ -1314,7 +1314,7 @@ DP(D(:,6)==7)=DPplug;
 %% ==================  Evaporation (IN PROGRESS) ====================
 
 if evaporation==1
- exportWorkspaceToJSON("matlab-14-evaporation-1.json")
+ %exportWorkspaceToJSON("matlab-14-evaporation-1.json")
 % As=A(:,14) surface area of droplets
 % Find channel segments they are evaporating to
 % D(:,5) is z location
@@ -1399,7 +1399,7 @@ alphag=kg./(Cpg.*rhog);                         %thermal diffusivity of air
 mug= (1.691*10^-5)+(4.984*10^-8.* (T-273)) -(3.187*10^-11 .* (T-273).^2)+(1.319*10^-14 .* (T-273).^3);
 hlv =((-2.5464.*D(:,27))+2503.6).*1000;               %latent heat of vaporisation/condensation                  
 %AverageRH(ic,:) = RH;
-exportWorkspaceToJSON("matlab-15-evaporation-1.json")
+%exportWorkspaceToJSON("matlab-15-evaporation-1.json")
 %%Initialise simulation with droplets already present
 
 end
@@ -1458,7 +1458,7 @@ permsave(ic,1) = Rel_perm./perm;
 visualiseDropletCounter = visualiseDropletCounter + 1;
 
 if visualiseDropletCounter > vdclimit
-visualiseDroplets4
+%visualiseDroplets4
 visualiseDropletCounter = 0;
 end
 
@@ -1728,7 +1728,7 @@ repeat % displays the simulation iteration number for tracking progress
     SaveDataTitles = ['u_air' 'u_water' 'GDL_angle' 'Wall_angle' ...
     'npores' 'Max_Pore_Radius' 'L' 'H' 'W' 'Total CPU Time (s)' 'endtime'...
     'dt' 'Saturation' 'ACR' 'Pressure Drop' 'Ndrops' 'mean vol frac emerging'...
-    'mean vol frac isolated' 'mean vol frac sidewall' 'mean vol frac corner' 'mean vol frac capillary' 'mean vol frac film'];
+    'mean vol frac isolated' 'mean vol frac ' 'mean vol frac corner' 'mean vol frac capillary' 'mean vol frac film'];
   
    % Create list of saved variables to identify operating and average conditions.
     SaveData = [uin u_wav theta_GDL.*(180/pi()) theta_wall.*(180/pi())...

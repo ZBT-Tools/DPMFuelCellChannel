@@ -24,8 +24,8 @@ for repeat in range(repeatmax):
     serpentine_plot = 0         # Vtk plotting in serpentine arrangement
     coalescence = 1             # Droplet colision and merge Algorithm
 
-    transport = 0               # Transport Algorithm on (1 for on) (IN PROGRESS) TODO: What is this?
-    evaporation = 1             # Evaporation Algorithm on (1 for on) (IN PROGRESS) TODO: What is this?
+    transport = 1               # Transport Algorithm on (1 for on) (IN PROGRESS) TODO: What is this?
+    evaporation = 0             # Evaporation Algorithm on (1 for on) (IN PROGRESS) TODO: What is this?
     condensation = 0            # Condensation Algorithm (IN PROGRESS) TODO: Does it need to be included?
     film_formation = 1          # Film Formation Regime (1 for on)
     plug_formation = 1          # Plug Formation Regime (1 for on)
@@ -34,7 +34,7 @@ for repeat in range(repeatmax):
     Savefilename = "results_"   # template for the file name to save results
     timeplot = 0                # If you want to see transient Saturation, WCR, pressure
     vdclimit = 2                # After how many interation to plot the surface
-    gridRes = 50                # maximum resolutoin for grid (slow plotting)
+    gridRes = 10                # maximum resolutoin for grid (slow plotting)
 
     ## Model Initial and Boundary Conditions
 
@@ -50,7 +50,7 @@ for repeat in range(repeatmax):
     ymin = 0                    # min yaxis
     ymax = H                    # max yaxis
 
-    # GDL and Channel Wetting Properties TODO: What is GDL?
+    # GDL and Channel Wetting Properties
     theta_GDL = 120 * (np.pi / 180)     # GDL contact angle (radians)
     theta_wall = 70 * (np.pi / 180)     # wall contact angle (radians)
     theta_hyst = 25 * (np.pi / 180)     # contact angle hyteresis (radians)
@@ -254,7 +254,7 @@ for repeat in range(repeatmax):
     h_conv = Nu * kg[0] / (2 * D[:, 7]) # convective heat transfer coeffficient
     h_conv = np.nan_to_num(h_conv, posinf=0.0, neginf = 0.0) # this does not make sense NR
 
-    ## Balacne Viscous, Intertial and Capilaary Shear Forces (Film Formation == 1)
+    ## Balacne Viscous, Intertial and Capilary Shear Forces (Film Formation == 1)
 
     Ca = uin * mug[0] / sigma
     A = (rhoa * (uin**2)) / (4 * sigma * (1-np.cos(theta_wall)))
@@ -332,8 +332,9 @@ for repeat in range(repeatmax):
 
     
     ## Start time Intergration
-    for tt in range(10): # maximum time loop
+    for tt in range(25): # maximum time loop
         # Initialise simulation with droplets already present
+        export_namespace_to_json(f"python-dpm-start-{tt}-L337.json", globals())
         if t == 0:
             pass
             # Example of intoducing artificial droplets
@@ -463,7 +464,7 @@ for repeat in range(repeatmax):
         if evaporation == 1:
             D[:, 26] = D[:, 26] + (h_conv * D[:, 13] * (Tbulk - D[:, 26])) / (rhow * D[:, 0] * Cpw) * dt - (hlv * (D[:, 18] * rhow) / (rhow * D[:, 0] * Cpw)) * dt
 
-        export_namespace_to_json("python-13-evaporation-1.json", globals())
+        # export_namespace_to_json("python-13-evaporation-1.json", globals())
         # TODO insert commented if condition with comments
 
         # this filters all the rows with positive entries in the first column
@@ -618,8 +619,8 @@ for repeat in range(repeatmax):
 
                     # mark pair for coalescence
                     coal = np.argwhere(DR > s)      # find row coordination for coalescing pair
-                    d1 = ij[coal, 0]                # colescing pair d1
-                    d2 = ij[coal, 1]                # coaelescing pair d2
+                    d1 = ij[coal[:, 0], 0]                # colescing pair d1
+                    d2 = ij[coal[:, 0], 1]                # coaelescing pair d2
                     ik = 0
 
                     # for all colliding droplets
@@ -638,7 +639,7 @@ for repeat in range(repeatmax):
                         ])
 
                         # Initialize new droplet as a copy of the first droplet
-                        Dn[ik, :] = D[d1[ik], :]
+                        Dn[ik, :] = np.copy(D[d1[ik], :])
 
                         # Volume balance
                         Dn[ik, 0] = D[d1[ik], 0] + D[d2[ik], 0]
@@ -652,8 +653,8 @@ for repeat in range(repeatmax):
                         Dn[ik, 5] = max(D[d1[ik], 5], D[d2[ik], 5])  # Classification
                         Dn[ik, 6] = max(D[d1[ik], 6], D[d2[ik], 6])
                         Dn[ik, 7] = max(D[d1[ik], 7], D[d2[ik], 7])
-                        Dn[ik, 8] = max(D[d1[ik], 8], D[d2[ik], 8])  # Changed 16/06/2020
-                        Dn[ik, 9] = np.max(poresize)
+                        # Dn[ik, 8] = max(D[d1[ik], 8], D[d2[ik], 8])  # Changed 16/06/2020
+                        Dn[ik, 8] = np.max(poresize)
                         
                         # Column 19 (matlab 20) balance (similar to x, y, z position)
                         Dn[ik, 19] = (D[d1[ik], 0] * rhow * D[d1[ik], 19] + D[d2[ik], 0] * rhow * D[d2[ik], 19]) / (Dn[ik, 0] * rhow)
@@ -760,14 +761,14 @@ for repeat in range(repeatmax):
             D7 = np.where(D[:, 5] == 7)[0]         # Find all droplets that use stage 7
 
             # Separate Droplets based on class
-            F0 = D[D0]
-            F1 = D[D1]
-            F2 = D[D2]
-            F3 = D[D3]
-            F4 = D[D4]
-            F5 = D[D5]
-            F6 = D[D6]
-            F7 = D[D7]
+            F0 = np.copy(D[D0])
+            F1 = np.copy(D[D1])
+            F2 = np.copy(D[D2])
+            F3 = np.copy(D[D3])
+            F4 = np.copy(D[D4])
+            F5 = np.copy(D[D5])
+            F6 = np.copy(D[D6])
+            F7 = np.copy(D[D7])
 
             ## Update Droplet Geometric Parameters
             # F[:, 16] = np.pi * Rpmax**2       # Surface Area GDL coverage
@@ -890,7 +891,7 @@ for repeat in range(repeatmax):
                 #b3 = 1 - (theta_c - np.sin(theta_c))/2
                 b3 = 1 - (theta_c - np.sin(theta_c)) / (2 * np.pi)
                 #c3 = a3 * b3
-                c3 = np.pi * (a3 @ b3)
+                c3 = np.pi * (a3 * b3)
 
                 # New Radius of curvature
                 Rnew3 = (3 * F3[:,0] / c3)**(1/3)
@@ -1240,7 +1241,8 @@ for repeat in range(repeatmax):
             if F0.size == 0:
                 F0 = np.zeros((1, D.shape[1]))
             else:
-                F0 = F0[0, :, :]  # BUG FIX, since the shape of 0 becomes 3 dimensional
+                pass
+                # F0 = F0[0, :, :]  # BUG FIX, since the shape of 0 becomes 3 dimensional
 
             # Combine all matrices
             D = np.vstack([F1, F2, F3, F4, F5, F6, F7, F0])
@@ -1463,7 +1465,7 @@ for repeat in range(repeatmax):
 
                 # AverageRH[ic, :] = RH  # Update average relative humidity
 
-                export_namespace_to_json("python-15-evaporation-1.json", globals())
+                #export_namespace_to_json("python-15-evaporation-1.json", globals())
             # end of if condition of evaporation == 1
 
             # Initialise simulation with droplets already present
@@ -1498,7 +1500,7 @@ for repeat in range(repeatmax):
 
             # Store values in S matrix. BUG WARNING: Is S already declared?
             # BUG ic is not working
-                S = np.zeros((ic, 4))
+            S = np.zeros((ic, 4))
             S[ic-1, 0] = t
             S[ic-1, 1] = TotalP
             S[ic-1, 2] = np.sum(V_evap)

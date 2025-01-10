@@ -1,0 +1,29 @@
+Spalte Variable	Bedeutung
+1	Vd 	Volume of the droplet
+2	flow_l	flow rate into droplet
+3	xp	x coordinate of pores 
+4	yp	y coordinate of pores 
+5	zp	z coordinate of pores 
+6	E 	Equation number, used for the coalescence algorithm
+7	Rd 	Radius
+8	Rc 	contact radius
+9	Rp 	Radius of pore
+10	h 	height
+11	b 	medial axis
+12	Lc 	charactersitic length (wall transition)
+13	Ld 	length droplet in z-direction
+14	As 	surface area of droplet
+15	Ac 	cross section of area droplet
+16	Lad 	length adhesion contact line
+17	A_surf 	area covering GDL surface
+18	A_sl 	solid liquid area coverage
+19	v_evap 	evaporation volume
+20	u_d  	velocity of droplets
+21	u_i 	velocity of air above droplets
+22	u_ac 	velocity of air in channel section
+23	Fdrag 	drag force
+24	Fadhesion adhesion force
+25	theta_app apparent contact angle
+26	hlim 	height limit of slug
+27	Td 	???
+

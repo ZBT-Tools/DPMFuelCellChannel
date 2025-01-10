@@ -51,7 +51,7 @@ class JsonCompare():
         self.python_file_path = python_file_path
         self.matlab_file_path = matlab_file_path
         self.logger = logger
-        self.atol = 1e-10       # absolute tolerance for the comparision of arrays
+        self.atol = 1e-14       # absolute tolerance for the comparision of arrays
         self.rtol = 1e-7        # relative tolerance for the comparisoin of arrays
 
         self.additional_python_vars = {"mask1",     # Additional variables in Python, which were necessary
@@ -151,9 +151,12 @@ class JsonCompare():
                             self.logger.warning(f"Different shapes of arrays detected for variable {key}.\n Shape Python: {shape_python}\n Shape Matlab: {shape_matlab}")
                     
                     else:
-                        if not np.allclose(self.json_matlab[key], self.json_python[key], 
-                            atol= self.atol, rtol=self.rtol, equal_nan=True):
-                            self.logger.warning(f"Different values in the Arrays {key}")
+                        try:
+                            if not np.allclose(self.json_matlab[key], self.json_python[key], 
+                                atol= self.atol, rtol=self.rtol, equal_nan=True):
+                                self.logger.warning(f"Different values in the Arrays {key}")
+                        except Exception as e:
+                            self.logger.warning(e)
                 else:
                     if self.json_matlab[key] != self.json_python[key]:
                         self.logger.warning(f"Different values for the variable {key}\n Value for Python variable {self.json_python[key]}\n Value for Matlab variable {self.json_matlab[key]}")

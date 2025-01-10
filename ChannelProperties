@@ -1,0 +1,15 @@
+Variable	Semantic		Unit
+H		channel height		m
+W		channel width		m
+L		channel length		m
+
+xmin		channel x coord	min	/
+xmax		channel x coord	max	/
+ymin		channel y coord min	/
+ymax 		channel	y coord max	/
+theta_GDL	GDL contact angle	radians
+theta_wall	wall contact angle	radians
+theta_hyst 	hysteresis contact angle radians
+
+channel_volume	volume channel		m^3
+

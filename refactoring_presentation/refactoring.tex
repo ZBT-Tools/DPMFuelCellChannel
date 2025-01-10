@@ -1,0 +1,93 @@
+
+\documentclass{beamer}
+%Information to be included in the title page:
+\title{Refactoring DPM Fuel Channel}
+\author{Niclas Richter}
+\institute{ZBT GmbH}
+\date{\today}
+
+\usepackage{graphicx}
+\begin{document}
+
+\frame{\titlepage}
+
+\section{Atkueller Zustand}
+\begin{frame}
+	\frametitle{Aktueller Stand I}
+	\begin{itemize}
+		\item Die Codebasis ist der Code zu dem Paper "Discrete-particle model to optimize operational conditions of proton-exchange membrane fuel-cell gas channels" von Daniell Niblett et.al.
+		\item Der Code ist in Matlab geschrieben
+		\item Der Code ist in einem schrecklichen Zustand
+	\end{itemize}
+\end{frame}
+
+\begin{frame}
+	\frametitle{Aktueller Stand II}
+	\begin{itemize}
+		\item Der Code ist in einem Stück heruntergeschrieben und teilweise
+			verbuggt
+		\item Funktionen sind nicht ausgelagert, weil es keine gibt
+		\item Andere Parameter müssen direkt in den Quellcode eingegeben werden und
+			die Ergebnisse werden immer eine \texttt{csv}-Datei ausgegeben 
+			$\Rightarrow$ kann nicht in andere Programme eingebunden werden
+	\end{itemize}
+\end{frame}
+
+\begin{frame}
+	\frametitle{Aktueller Stand III}
+	\begin{itemize}
+		\item Es gibt ein Python-Prgramm, dass die Werte repliziert
+		\item Dies ist eine 1:1 Übersetzung, mit all den Fallstricken aus dem
+			Originalcode
+	\end{itemize}
+	\textbf{Nächster Schritt:} Implementierung des Algorithmus mit moderner Software-Methodik
+	
+\end{frame}
+
+\section{Anforderungen}
+\begin{frame}
+	\frametitle{Anforderungen an die Software}
+	\begin{enumerate}
+		\item Wie soll die Eingabe für das System aussehen?
+		\item In welchen Formaten soll die Ausgabe möglich sein?
+		\item Wie stark soll das System gekapselt sein? (Können die User in
+			die Zwischenschritte sehen können)
+	\end{enumerate}
+\end{frame}
+
+\section{Architektur}
+\begin{frame}
+	\frametitle{Allgemeiner Aufbau}
+	\includegraphics[width=\textwidth]{ProposedArchitecture.png}
+	\end{frame}
+
+
+\begin{frame}
+	\frametitle{Geometry Class}
+	\begin{enumerate}
+		\item Abstraktes Interface gegen welches Programmiert wird
+		\item Erlaubt später den Austausch der Geometrie
+		\item Dies ist eine Anwendung des \emph{Strategy Patterns}
+	\end{enumerate}
+\end{frame}
+
+\begin{frame}
+	\frametitle{PhysicsEngine und ChemialEngine}
+	\begin{itemize}
+		\item Dies managt die physikalischen und chemischen Eigenschaft
+			in der Fuel Cell
+		\item Die Attribute und Methoden werden noch herausgesucht
+	\end{itemize}
+\end{frame}
+
+\begin{frame}
+	\frametitle{Droplets}
+	\begin{itemize}
+		\item Die Droplets werden als eigene Instanzen gespeichert
+		\item Der Ort der Droplets (Emerging, Isolated, Sidewall, \dots)
+			beeinflusst nur das Verhalten -> Auslagern der Verhaltens
+			in eine eigene Klasse (\emph{State Pattern})
+		\item Der DropletManager verwaltet die einzelnen Droplets
+	\end{itemize}
+\end{frame}
+\end{document}

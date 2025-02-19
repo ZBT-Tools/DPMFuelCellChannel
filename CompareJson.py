@@ -192,18 +192,20 @@ class JsonCompare():
         if python_D.shape != matlab_D.shape:
             self.logger.error(f"Different shapes for the Array of Droplets {self.D}\n Python shape: {python_D.shape}\n Matlab shape: {matlab_D.shape}")
         else:
-            if not np.allclose(python_D, matlab_D, 
-                                atol= self.atol, rtol=self.rtol, equal_nan=True):
-                self.logger.error(f"Different values in the Array of Droplets {self.D}")
-                diff_mask = np.abs(python_D - matlab_D) > self.atol
-                col_diffences = np.sum(diff_mask, axis=0)
-                diff_locations = np.column_stack(np.where(diff_mask))
-                for k, diff in enumerate(col_diffences):
-                    if diff > 0 and diff < 10:
-                        self.logger.info(f"The column {k} has {diff} different entries at the locations {diff_locations[:, k]}")
-                    elif diff > 10:
-                        self.logger.info(f"The column {k} has {diff} different entries")
-
+            try:
+                if not np.allclose(python_D, matlab_D, 
+                                    atol= self.atol, rtol=self.rtol, equal_nan=True):
+                    self.logger.error(f"Different values in the Array of Droplets {self.D}")
+                    diff_mask = np.abs(python_D - matlab_D) > self.atol
+                    col_diffences = np.sum(diff_mask, axis=0)
+                    diff_locations = np.column_stack(np.where(diff_mask))
+                    for k, diff in enumerate(col_diffences):
+                        if diff > 0 and diff < 10:
+                            self.logger.info(f"The column {k} has {diff} different entries at the locations {diff_locations[:, k]}")
+                        elif diff > 10:
+                            self.logger.info(f"The column {k} has {diff} different entries")
+            except Exception as e:
+                self.logger.error(f"Could not Compare Droplets {e}")
 
 def main():
     parser = argparse.ArgumentParser(description="Compares the JSON files")

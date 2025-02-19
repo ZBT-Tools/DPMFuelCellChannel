@@ -14,6 +14,8 @@ repeatmax = 1
 # later it will be extended to use several runs, but at first only one run
 for repeat in range(repeatmax):
     sid = repeat
+    max_iter = 2
+    Snew = np.zeros((max_iter, 4))
 
     print(f"Starting Run Number: {repeat}") # TODO replace the 1 with repeat later. DONE
     # Those variables are used for the control of the program, currently those are only
@@ -332,9 +334,9 @@ for repeat in range(repeatmax):
 
     
     ## Start time Intergration
-    for tt in range(25): # maximum time loop
+    for tt in range(max_iter): # maximum time loop
         # Initialise simulation with droplets already present
-        export_namespace_to_json(f"python-dpm-start-{tt}-L337.json", globals())
+        # export_namespace_to_json(f"python-dpm-start-{tt}-L337.json", globals())
         if t == 0:
             pass
             # Example of intoducing artificial droplets
@@ -359,7 +361,9 @@ for repeat in range(repeatmax):
             dt2 = np.asarray([1e-3])
 
         dt2 = np.asarray([dt2])
-        dt2[dt2 == 0] = dtorig  # This can be a BUG, since it compares directly with 0
+        if np.isclose(dt2[0], 0.0):
+            dt2[0] = dtorig
+        #dt2[dt2 == 0] = dtorig  # This can be a BUG, since it compares directly with 0
         dt3 = 0.5 * dz / uin    # new addition for transport
         
         dt3 = 0                 # remove if transport not needed
@@ -368,7 +372,7 @@ for repeat in range(repeatmax):
             dt3 = dtorig
         # dt3[dt3 == 0] = dtorig
         dt = min(dt, dt2, dt3)
-        dt2 = 0
+        dt2 = 0.0
 
         #dt = 1e-3
         #dt = 1e-4  # activate to set timestep
@@ -385,7 +389,7 @@ for repeat in range(repeatmax):
             Cwn = Cw
             Tn = T
             Co2n = np.copy(Co2)
-            V_airn = V_air
+            V_airn = V_air # unnecessary variable, can be deleted
             i = np.arange(start=1, stop=Cz.size-1, step=1)
             # Cw[:, i] = Cwn[:, i] + dt * ((u_a[:, i-1] * Cwn[:, i-1] - u_a[:, i] * Cwn[:, i]) / dz) + dt * (Dh2o[:,i] * ((Cwn[:, i-1] - 2*Cwn[:, i] + Cwn[:, i+1]) / dz**2))
             Cw[i] = Cwn[i] + dt * ((u_a[i-1] * Cwn[i-1] - u_a[i] * Cwn[i]) / dz) + dt * (Dh2o[i] * ((Cwn[i-1] - 2*Cwn[i] + Cwn[i+1]) / dz**2))
@@ -671,6 +675,7 @@ for repeat in range(repeatmax):
 
                         # Replace any NaN values with 0
                         D[np.isnan(D)] = 0
+                        D =D[np.any(D != 0, axis=1), :]
 
                         # Append the new droplet to D
                         D = np.vstack([D, Dn[ik, :]])
@@ -678,19 +683,19 @@ for repeat in range(repeatmax):
                     # D now contains the updated droplet data
 
                     # if np.min(ik.shape) == 0:
-                    if ik == 0:
-                        if "Dn" in locals():
-                            del Dn
-                        if "dvolumes" in locals():
-                            del dvolumes
-                        if "coal" in locals():
-                            del coal
-                        if "d1" in locals() and "d2" in locals():
-                            del d1, d2
-                        if "s" in locals() and "G" in locals() and "K" in locals() and "ij" in locals() and "k" in locals():
-                            del s, G, K, ij, k
-                        # An der nachfolgenden Zeile vermute ich einen Bug
-                        D = D[D[:,1] != 0, :]
+                    #     if ik == 0:
+                    if "Dn" in locals():
+                        del Dn
+                    if "dvolumes" in locals():
+                        del dvolumes
+                    if "coal" in locals():
+                        del coal
+                    if "d1" in locals() and "d2" in locals():
+                        del d1, d2
+                    if "s" in locals() and "G" in locals() and "K" in locals() and "ij" in locals() and "k" in locals():
+                        del s, G, K, ij, k
+                    # An der nachfolgenden Zeile vermute ich einen Bug
+                    D = D[D[:,1] != 0, :]
                     timer_tic_coal = -1
             # emergence algorithm
 
@@ -1367,7 +1372,7 @@ for repeat in range(repeatmax):
             # ==========  Evaporation ========== 
             
             if evaporation ==1:
-                export_namespace_to_json("python-14-evaporation-1.json", globals())
+                # export_namespace_to_json("python-14-evaporation-1.json", globals())
                 # Find where the location is less than the channel points
                 Location_Evap = np.transpose(np.reshape(D[:, 4], (1, np.size(D[:,4]))) > np.reshape(Cz, (11,1)))
                 # Location_Evap = D[:, 4] > Cz  
@@ -1506,6 +1511,11 @@ for repeat in range(repeatmax):
             S[ic-1, 2] = np.sum(V_evap)
             S[ic-1, 3] = np.mean(D[D[:, 0] > 0, 19]) # index shift right?
 
+            Snew[tt, 0] = t
+            Snew[tt, 1] = TotalP
+            Snew[tt, 2] = np.sum(V_evap)
+            Snew[tt, 3] = np.mean(D[D[:, 0] > 0, 19])
+
             # Store values in Time matrix
             Time = np.zeros((ic, 4))
             Time[ic-1, 0] = 0 # toc() elapsed time measuring
@@ -1514,7 +1524,7 @@ for repeat in range(repeatmax):
             Time[ic-1, 3] = np.sum(D[:, 16]) / (L * W)
 
             # Save condensation data
-            Water = np.zeros((ic, 1))
+            Water = np.zeros((ic, 1)) # not necessary since
             Water = water_cond
 
             E_data = np.zeros((ic, 2))
@@ -1754,4 +1764,13 @@ for repeat in range(repeatmax):
 
             # TODO VTK Plotting in matlab code
         # end of the if condition
+        if tt == 0:
+            Droplets = np.hstack((D, (tt+1) * np.ones((D.shape[0], 1))))
+        else:
+            Droplets = np.vstack((Droplets,np.hstack((D, (tt+1) * np.ones((D.shape[0], 1))))))
+
+np.savetxt("2-rounds-Droplets-python.csv", Droplets, delimiter = ",")
+np.savetxt("2-rounds-S-python.csv", Snew, delimiter = ",")
 # end of the main loop for repeat 
+# export_namespace_to_json(f"python-dpm-final.json", globals())
+print(Snew)

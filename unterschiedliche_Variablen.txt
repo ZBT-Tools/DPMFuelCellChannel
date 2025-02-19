@@ -1,0 +1,34 @@
+Liste an unterschiedlichen Variablen nach 1. Durchlauf:
+
+RegimeSatSave
+TotalP abweichung von 10^-13 - Floating Point Rounding
+uaprox Unterschied 10^-9 - Wahrscheinlich Floating Point Error
+V_airn unterschiedliche Werte im array - Memory Management in Python und Matlab unterschiedlich
+vtkplot unterschiedliche Werte, Python 1, matlab 10 - not implemented
+Water - unterschiedliche Shape
+water_cond - unterschiedliche Shape
+
+
+
+Nach 2. Durchlauf:
+D(:, 1) unterschiedliche Werte
+D(:, 3) unterschiedliche Werte # x
+D(:, 4) unterschiedliche Werte # y
+D(:, 6) unterschiedliche Werte # Regime
+D(:, 7) unterschiedliche Werte
+D(:, 8) unterschiedliche Werte
+D(:, 9) unterschiedliche Werte
+D(:,10) unterschiedliche Werte
+D(:,11) unterschiedliche Werte
+D(:,12) gleich
+D(:,13) unterschiedliche Werte
+D(:,14) unterschiedliche Werte
+D(:,15) unterschiedliche Werte
+D(:,16) unterschiedliche Werte
+D(:,17) unterschiedliche Werte
+D(:,18) unterschiedliche Werte, 2 Größenordnungen
+D(:,19:22) gleiche
+D(:, 23) NAN bei Matlab, Python Float
+D(:,24) unterschiedliche Werte
+D(:,25) unterschiedliche Werte
+D(:, 26:27) gleich

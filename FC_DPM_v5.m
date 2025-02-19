@@ -71,21 +71,38 @@ for repeat=1:1:repeatmax
 sid = repeat;                        
 disp(['Starting Run Number: ' num2str(sid)]) % output run number (to see on screen)
 
+% clear D Time S RegimeSatSave Regime timetest % must clear to preallocate for next run
+% vtk = 0;                              % Vtk plotting of results at each time step (1 for on)
+% vtkplot = 10;                          % how many iterations to skip for vtk saving
+% serpentine_plot = 0;                  % Vtk plotting in serpentine arrangement (1 for on)
+% coalescence = 1;                      % Droplet Collision and Merge Algorithm (1 for on)                   
+% transport = 1;                        % Transport Algorithm on (1 for on) (IN PROGRESS)
+% evaporation = 0;                      % Evaporation Algorithm on (1 for on) (IN PROGRESS, UNREALISTIC RESULTS)
+% condensation = 0;                     % Condensation Algorithm (IN PROGRESS) (NOT WORKING, SYNTAX ERROR)
+% film_formation = 1;                   % Film Formation Regime (1 for on)
+% plug_formation = 1;                   % Plug Formation Regime (1 for on)
+% ct = 0;                               % iteration counter
+% saveresults = 1;                      % turn on to save results in .csv and .vtk of final timestep
+% timeplot = 0;                         % if you want to see transient Saturation,WCR,pressure
+% vdclimit = 2;                        % After how many iterations to plot the surface
+% gridRes = 10;                         % maximum resolution for grid (slow plotting)
+% Droplets = [];                          % Droplets for all iterations
+
 clear D Time S RegimeSatSave Regime timetest % must clear to preallocate for next run
-vtk = 0;                              % Vtk plotting of results at each time step (1 for on)
-vtkplot = 10;                          % how many iterations to skip for vtk saving
+vtk = 1;                              % Vtk plotting of results at each time step (1 for on)
+vtkplot = 1;                          % how many iterations to skip for vtk saving
 serpentine_plot = 0;                  % Vtk plotting in serpentine arrangement (1 for on)
 coalescence = 1;                      % Droplet Collision and Merge Algorithm (1 for on)                   
-transport = 1;                        % Transport Algorithm on (1 for on) (IN PROGRESS)
-evaporation = 0;                      % Evaporation Algorithm on (1 for on) (IN PROGRESS, UNREALISTIC RESULTS)
-condensation = 0;                     % Condensation Algorithm (IN PROGRESS) (NOT WORKING, SYNTAX ERROR)
+transport = 0;                        % Transport Algorithm on (1 for on) (IN PROGRESS)
+evaporation = 0;                      % Evaporation Algorithm on (1 for on) (IN PROGRESS)
+condensation = 0;                     % Condensation Algorithm (IN PROGRESS)
 film_formation = 1;                   % Film Formation Regime (1 for on)
 plug_formation = 1;                   % Plug Formation Regime (1 for on)
 ct = 0;                               % iteration counter
-saveresults = 1;                      % turn on to save results in .csv and .vtk of final timestep
+saveresults = 0;                      % turn on to save results in .csv and .vtk of final timestep
 timeplot = 0;                         % if you want to see transient Saturation,WCR,pressure
 vdclimit = 2;                        % After how many iterations to plot the surface
-gridRes = 10;                         % maximum resolution for grid (slow plotting)
+gridRes = 50;                         % maximum resolution for grid (slow plotting)
 
 %% Model Initial & Boundary Conditions
 
@@ -365,8 +382,8 @@ courant = 0.1;
 visualiseDropletCounter = 0;
 
 %% Start Time Integration 
-for tt=0:1:24%100000000000 %maximum time loop
-    exportWorkspaceToJSON("matlab-dpm-start-" + num2str(tt) + "-L369.json")
+for tt=0:1:400%100000000000 %maximum time loop
+    %exportWorkspaceToJSON("matlab-dpm-start-" + num2str(tt) + "-L369.json")
 %%============= Initialise simulation with droplets already present ==============
  if t==0
 %     Example of introducing artificial droplets
@@ -553,7 +570,8 @@ D(D(:,1)<0,1)=0;
 
 %%===========  momemtum balance (Newton second law) ===================%%
 
-dvdt=subplus((D(:,23)-D(:,24))./(D(:,1).*rhow));            % acceleration update
+%dvdt=subplus((D(:,23)-D(:,24))./(D(:,1).*rhow));            % acceleration update
+dvdt = max((D(:,23)-D(:,24))./(D(:,1).*rhow), 0);
 % move=D(:,20)>0;
 % dvdt(move)=(D(move,23)-D(move,24))./(D(move,1).*rhow);    % acceleration update
 
@@ -1711,7 +1729,7 @@ av_vol_frac_i = av_vol_frac;
  %End of the time loop for simulation
  %calculate percentage complete time
  pt = (t./(endtime)).*100;
-
+%Droplets = [Droplets; [D, tt * ones(size(D,1), 1)]];
 end
 
 % End of the time step loop
@@ -1744,8 +1762,8 @@ repeat % displays the simulation iteration number for tracking progress
     % save the file
     filename2=[Savefilename num2str(sid) '_length' '.csv'];
     % saving new data for regime distribution along the channel
-    LengthData = [segmentRegime avregime_new vol_fraction' av_vol_frac'];
-    csvwrite(filename2,LengthData);
+    %LengthData = [segmentRegime' avregime_new vol_fraction' av_vol_frac'];
+    %csvwrite(filename2,LengthData);
 
     % write vtk of last time step value (to see the final distribution using paraView.
 
@@ -1765,6 +1783,8 @@ repeat % displays the simulation iteration number for tracking progress
 
 
 end
+
+%exportWorkspaceToJSON("matlab-dpm-final.json")
 
 % To visualise the results, the best way is to load .vtk files into paraView. Then use Glyph filter -> Spheres -> adjust radius using the scalar of
 % radius. Then clip the spheres where the channel location would be, this will give you the correct distribution.

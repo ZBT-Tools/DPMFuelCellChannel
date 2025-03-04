@@ -14,7 +14,7 @@ repeatmax = 1
 # later it will be extended to use several runs, but at first only one run
 for repeat in range(repeatmax):
     sid = repeat
-    max_iter = 2
+    max_iter = 400
     Snew = np.zeros((max_iter, 4))
 
     print(f"Starting Run Number: {repeat}") # TODO replace the 1 with repeat later. DONE
@@ -184,7 +184,7 @@ for repeat in range(repeatmax):
     #========== Preallocate Droplet storage Array ========== 
     # with original pore values saved in Dorig TODO: Make the storage model in Matlab clear
     Dorig = np.asarray([Vd, flow_l, xp, yp, zp, E, Rd, Rc, Rp, h, b, Lc, Ld, As, Ac, Lad, A_surf, A_sl, v_evap, u_d, u_i, u_ac, Fdrag, Fadhesion, theta_app, hlim, Td])
-    D = Dorig.transpose() # save pore injection conditions in Dorig
+    D = np.copy(Dorig.transpose()) # save pore injection conditions in Dorig
 
     Dorig = Dorig.transpose()
     # D is the main 70x27 array. Each Line is one droplet (so 70 lines) and this keep track of the changes
@@ -366,7 +366,7 @@ for repeat in range(repeatmax):
         #dt2[dt2 == 0] = dtorig  # This can be a BUG, since it compares directly with 0
         dt3 = 0.5 * dz / uin    # new addition for transport
         
-        dt3 = 0                 # remove if transport not needed
+        dt3 = 0.0                 # remove if transport not needed
         dt3 = np.asarray([dt3])
         if dt3 == 0:
             dt3 = dtorig
@@ -376,7 +376,8 @@ for repeat in range(repeatmax):
 
         #dt = 1e-3
         #dt = 1e-4  # activate to set timestep
-
+        t = np.reshape(np.asarray(t, dtype=np.float64), (1,1))
+        dt = np.reshape(dt, (1,1))
         t += dt
         if t > endtime:
             break
@@ -432,7 +433,7 @@ for repeat in range(repeatmax):
             V_air[-1] = V_air[-1] + V_air[-2] - V_air[-1] - dt * (((current_density * W * dz) / (4 * 96487 )) * (8.314 * T[-1] / P[-1]))
 
             uaprox = V_air / (H * W)
-            #Ps = Psat(T)
+            # Ps = Psat(T)
             RH = (Cw * 8.314 * T) / Ps
         # end of the if condition Transport == 1
 
@@ -633,7 +634,10 @@ for repeat in range(repeatmax):
 
                     for ik in range(d1.shape[0]):
                         # Find the largest droplet between d1 and d2
-                        max_index = np.argmax([D[d1[ik], 0], D[d2[ik], 0]])
+                        # try:
+                        max_index = np.argmax([D[d1[ik], 0], D[d2[ik], 0]]) - 1
+                        # except Exception as e:
+                            # print(e)
 
                         # Create dvolumes matrix
                         dvolumes = np.array([
@@ -675,7 +679,7 @@ for repeat in range(repeatmax):
 
                         # Replace any NaN values with 0
                         D[np.isnan(D)] = 0
-                        D =D[np.any(D != 0, axis=1), :]
+                        # D =D[np.any(D != 0, axis=1), :]
 
                         # Append the new droplet to D
                         D = np.vstack([D, Dn[ik, :]])
@@ -695,7 +699,12 @@ for repeat in range(repeatmax):
                     if "s" in locals() and "G" in locals() and "K" in locals() and "ij" in locals() and "k" in locals():
                         del s, G, K, ij, k
                     # An der nachfolgenden Zeile vermute ich einen Bug
-                    D = D[D[:,1] != 0, :]
+                    mask = np.all([D[:,2] == 0.0, D[:,3] == 0.0, D[:,4] == 0.0], axis = 0)
+                    D[mask, :] = 0.0
+                    np.nan_to_num(D, copy=False)
+                    mask = np.any(D, axis = 1)
+                    D = D[mask, :]
+                    # D = D[D[:,1] != 0, :]
                     timer_tic_coal = -1
             # emergence algorithm
 
@@ -723,7 +732,8 @@ for repeat in range(repeatmax):
                         D_emerge = np.zeros_like(Dorig)  # Initialize D_emerge if not initialized
                     i_e += 1
                     D_emerge = np.vstack([D_emerge, Dorig[i_p, :]])
-
+                    # remove the zero rows
+                    D_emerge = D_emerge[~np.all(D_emerge == 0, axis=1), : ]
             # Append D_emerge to D if any droplets emerged
             if i_e > 0:
                 D = np.vstack([D, D_emerge])
@@ -1475,6 +1485,7 @@ for repeat in range(repeatmax):
 
             # Initialise simulation with droplets already present
             # here are some lines commented out in the original code
+            Ps = Psat(T)
             RH = ( Cw * 8.314 * T ) / Ps
             # export_namespace_to_json("python-12-L1466-transport-1.json", globals())
             # ========== Condensation (in PROGRESS) ========== 
@@ -1613,7 +1624,8 @@ for repeat in range(repeatmax):
                 nseg = 20
                 Dseg = L / nseg
 
-                segment = np.arange(0, L, Dseg).transpose()
+                segment = np.arange(0, L + Dseg, Dseg).transpose()
+                segment = np.vstack(8 * [segment]).transpose()
 
                 if time_value == 0:
                     avregime_new = np.zeros((segment.shape[0], 8))
@@ -1631,7 +1643,7 @@ for repeat in range(repeatmax):
                     
                     # Calculate for each regime (1 to 7)
                     for regime in range(1, 8):
-                        segment[is_idx, regime + 1] = np.sum(
+                        segment[is_idx, regime] = np.sum(
                             (D[:, 4] < segment_end) & 
                             (D[:, 4] > segment_start) & 
                             (D[:, 5] == regime) & 
@@ -1639,7 +1651,7 @@ for repeat in range(repeatmax):
                         )
 
                 segmentRegime = segment
-                segmentRegime[:, 1:] = segment[:, 1:] / np.sum(segment[:, 1:], 1)
+                segmentRegime[:, 1:] = segment[:, 1:] / np.reshape(np.sum(segment[:, 1:], 1), (segment.shape[0], 1))
 
                 time_value += 1
 
@@ -1670,10 +1682,11 @@ for repeat in range(repeatmax):
                 Z = np.arange(DZ/2, L, DZ) # TODO check if ends are the same
 
                 # Distance from particle p and cell k
-                Spk = np.sqrt((Z - zdrop)**2)
+                Spk = np.sqrt((np.reshape(Z, (1, Z.shape[0])) - np.reshape(zdrop, (zdrop.shape[0],1)))**2)
 
                 # Overlap length
                 Lpk = (Lp/2) + (DZ/2)
+                Lpk = np.reshape(Lpk, (Lpk.shape[0], 1))
                 overlap = Lpk - Spk
 
                 # Set non-positive values to zero
@@ -1683,6 +1696,7 @@ for repeat in range(repeatmax):
                 overlap[overlap > DZ] = DZ
 
                 # Divide overlap by the length of the droplet in the length direction
+                Lp = np.reshape(Lp, (Lp.shape[0], 1))
                 overlap = overlap / Lp
 
                 # Replace NaN or Inf values with 0
@@ -1692,9 +1706,11 @@ for repeat in range(repeatmax):
                 overlap[overlap > 1] = 1
 
                 # Calculate water cell volume
+                Vp = np.reshape(Vp, (Vp.shape[0], 1))
                 water_cell_volume = overlap * Vp
 
                 # Calculate regime cell volume (modify if needed)
+                Regime_vol = np.reshape(Regime_vol, (Regime_vol.shape[0], 1))
                 regime_cell_volume = overlap * Regime_vol
 
                 # Calculate volume fraction
@@ -1736,7 +1752,7 @@ for repeat in range(repeatmax):
             #  SaveData array containing various parameters
             dt = dt[0] # unpack array
             SaveData = np.array([uin, u_wav, theta_GDL * (180 / np.pi), theta_wall * (180 / np.pi),
-                                npores, Rpmax, L, H, W, np.sum(timetest), S[-1, 0], dt, 
+                                npores, Rpmax, L, H, W, np.sum(timetest), S[-1, 0], dt[0], 
                                 np.mean(Time[:, 2]), np.mean(Time[:, 3]), np.mean(S[:, 1]), 
                                 np.mean(Time[:, 1]), np.mean(RegimeSatSave), current_density, Sto])
 
@@ -1757,7 +1773,7 @@ for repeat in range(repeatmax):
             # Save new data for regime distribution along the channel
             if "segmentRegime" in globals(): # BUG not definied variables
                 filename2 = f'{Savefilename}{sid}_length.csv'
-                LengthData = np.column_stack([segmentRegime, avregime_new, vol_fraction, av_vol_frac])
+                LengthData = np.column_stack([segmentRegime, avregime_new, np.asarray(segmentRegime.shape[0] * [vol_fraction]), np.asarray(segmentRegime.shape[0] * [av_vol_fraction])])
                 with open(filename2, mode='w', newline='') as file:
                     writer = csv.writer(file)
                     writer.writerows(LengthData)
@@ -1769,8 +1785,8 @@ for repeat in range(repeatmax):
         else:
             Droplets = np.vstack((Droplets,np.hstack((D, (tt+1) * np.ones((D.shape[0], 1))))))
 
-np.savetxt("2-rounds-Droplets-python.csv", Droplets, delimiter = ",")
-np.savetxt("2-rounds-S-python.csv", Snew, delimiter = ",")
+np.savetxt("400-rounds-Droplets-python.csv", Droplets, delimiter = ",")
+np.savetxt("400-rounds-S-python.csv", Snew, delimiter = ",")
 # end of the main loop for repeat 
 # export_namespace_to_json(f"python-dpm-final.json", globals())
 print(Snew)

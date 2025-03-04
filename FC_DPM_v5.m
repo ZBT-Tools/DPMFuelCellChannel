@@ -86,20 +86,20 @@ disp(['Starting Run Number: ' num2str(sid)]) % output run number (to see on scre
 % timeplot = 0;                         % if you want to see transient Saturation,WCR,pressure
 % vdclimit = 2;                        % After how many iterations to plot the surface
 % gridRes = 10;                         % maximum resolution for grid (slow plotting)
-% Droplets = [];                          % Droplets for all iterations
+Droplets = [];                          % Droplets for all iterations
 
 clear D Time S RegimeSatSave Regime timetest % must clear to preallocate for next run
 vtk = 1;                              % Vtk plotting of results at each time step (1 for on)
 vtkplot = 1;                          % how many iterations to skip for vtk saving
 serpentine_plot = 0;                  % Vtk plotting in serpentine arrangement (1 for on)
 coalescence = 1;                      % Droplet Collision and Merge Algorithm (1 for on)                   
-transport = 0;                        % Transport Algorithm on (1 for on) (IN PROGRESS)
+transport = 1;                        % Transport Algorithm on (1 for on) (IN PROGRESS)
 evaporation = 0;                      % Evaporation Algorithm on (1 for on) (IN PROGRESS)
 condensation = 0;                     % Condensation Algorithm (IN PROGRESS)
 film_formation = 1;                   % Film Formation Regime (1 for on)
 plug_formation = 1;                   % Plug Formation Regime (1 for on)
 ct = 0;                               % iteration counter
-saveresults = 0;                      % turn on to save results in .csv and .vtk of final timestep
+saveresults = 1;                      % turn on to save results in .csv and .vtk of final timestep
 timeplot = 0;                         % if you want to see transient Saturation,WCR,pressure
 vdclimit = 2;                        % After how many iterations to plot the surface
 gridRes = 50;                         % maximum resolution for grid (slow plotting)
@@ -1729,9 +1729,10 @@ av_vol_frac_i = av_vol_frac;
  %End of the time loop for simulation
  %calculate percentage complete time
  pt = (t./(endtime)).*100;
-%Droplets = [Droplets; [D, tt * ones(size(D,1), 1)]];
+Droplets = [Droplets; [D, tt * ones(size(D,1), 1)]];
 end
-
+tt
+csvwrite("400-rounds-matlab.csv", Droplets);
 % End of the time step loop
 % Moving on to saving results for each run if it is turned on
 
@@ -1754,6 +1755,7 @@ repeat % displays the simulation iteration number for tracking progress
     
    % Write the data and the headings to a .csv file
     csvwrite(filename,SaveData);
+    disp(filename)
 
    % After the first row in the .csv, now save the transient data for the simulation at every timestep.
                     %time  , saturation, ACR,   pressure ndrops . regimes , droplet velocities av           

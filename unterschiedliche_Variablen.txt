@@ -36,3 +36,127 @@ D(:, 26:27) gleich
 Nach Emergence in 2. Schritt:
 in FShear ist in Matlab ein NaN Wert, aber dieser wird weiter verwendet. Wie soll dies weiterverwendet werden?
 
+Bei tt== 4 und kurz vor Coalescence Algorithmus:
+
+Ap unterschiedliche Werte (projected Area), dies passiert bei tt == 3
+
+
+Positionen in D, mit einer Abweichung von mehr als 10^-12
+ 58     1
+    59     1
+    60     1
+    61     1
+    58     2
+    59     2
+    60     2
+    61     2
+    58     3
+    59     3
+    60     3
+    61     3
+    58     4
+    59     4
+    60     4
+    61     4
+    58     5
+    59     5
+    60     5
+    61     5
+    58     7
+    59     7
+    60     7
+    61     7
+    58     8
+    59     8
+    60     8
+    61     8
+    58     9
+    59     9
+    60     9
+    61     9
+    58    10
+    59    10
+    60    10
+    61    10
+    58    11
+    59    11
+    60    11
+    61    11
+    58    13
+    59    13
+    60    13
+    61    13
+    58    14
+    59    14
+    60    14
+    61    14
+    58    15
+    59    15
+    60    15
+    61    15
+    58    16
+    59    16
+    60    16
+    61    16
+    58    17
+    59    17
+    60    17
+    61    17
+    58    18
+    59    18
+    60    18
+    61    18
+    58    23
+    59    23
+    60    23
+    61    23
+    58    24
+    59    24
+    60    24
+    61    24
+    58    25
+    60    25
+    58    26
+    60    26
+
+    Insgesamt 76 Positionen, aber nur bei 4 Tropfen
+
+    av_vol_frac ist in Python ein Null Array
+    av_vol_frac_i ebenso
+    avregime_new und avregime_i unterschiedliche Werte
+    D1 hat einen Shift in den Indizes
+    D3 hat einen unterschiedlichen Werte, die mod 65 eins geshiftet sind
+    diese Werte in D3 stimmen überein mit Fehlern in DP Array, ebenso für DP_p
+    und DP_v
+
+    E_data ist unterschiedlich in der 2. Spalte
+    FPressure, FShear auch unterschiedlich für Droplets 58 bis 61
+    gridRes ist unterschiedliche 10 vs. 50, wofür ist die Variable?
+    j hat nahezu komplett unterschiedliche Werte
+    Tropfen 61 und 62 haben in Lp unterschiederliche Werte
+    Tropfen 62 und 63 haben in Lpk unterschiedliche Werte
+
+    Die Tropfen 58, 59, 60, 61 haben unterschiedliche Werte in P_A
+    permsave hat unterschiedliche Werte
+    RegimeSatSave hat eine unterschiedliche Dimension
+    Rnew3 hat auch unterschiedliche Werte, aber es ist nicht erkennbar woher
+    S hat unterschiedliche Werte
+    search_radius hat bei den Droplets 58, 59, 60, 61 unterschiedliche Werte
+    segment hat komplett unterschiedlicher Werte von mehreren Größenordnungen, genuso segment_regime
+    TotalP hat einen FloatingPoint Abweichung von 1e-13
+    Die Einträge 58, 59, 60, 61 in U_I weichen ab
+    uaprox hat unterschiede in Höhe von 1e-8
+    vol_fraction hat unterschiedliche Dimension
+    Vp hat unterschiede von 1e-12
+    Water hat unterschiedliche Dimensionen
+    water_cond hat unterschiedliche Dimensionen
+    x31, x32, x33, x34, x35 hat unterschiedliche Werte, woher unklar
+    x3max hat unterschiedliche Dimension, in Python fehlt die letzte 8
+    x3min, sind die Werte permutiert und evtl. verschoben
+    y3min hat unterschiedliche Werte, was bedeuten diese?
+    zdrop hat an den Stellen 58, 59, 60, 61 unterschiedliche Werte
+    zdrop_max hat überall unterschiedliche Werte
+    zdrop_min hat nur an den Stellen, 62 - 65
+
+debugging Funktion:
+f = lambda D :"[" +  np.array2string(D).replace("\n", "").replace("[", "").replace("] ", ";").replace("[[", "[").replace("]]", "]")

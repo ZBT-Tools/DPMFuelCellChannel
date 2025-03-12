@@ -604,10 +604,17 @@ for repeat in range(repeatmax):
                     K_sparse = coo_matrix(K)
 
                     # Access the row (i) and column (j) indices of the non-zero elements in the sparse matrix
+                    # Matlab has column major ordering, thus we have to adjust the indices according to it,
+                    # otherwise the connectivity matrix becomes different
                     i, j = K_sparse.row, K_sparse.col
+                    # Sort indices in column-major order (Matlab-like order)
+                    sorted_indices = np.lexsort((i, j))  # Sort by column first, then row
 
+                    # Extract row indices in Matlab's find order
+                    row_indices = i[sorted_indices]
+                    col_indices = j[sorted_indices]
                     # Create connectivity matrix
-                    ij = np.vstack((i, j)).T
+                    ij = np.vstack((row_indices, col_indices)).T
 
                     # Generate an array of indices for all potential connections
                     k = np.arange(ij.shape[0])
@@ -1724,6 +1731,7 @@ for repeat in range(repeatmax):
                 ct = 0
                 print("Loop inner done")
             # end of the if condition with ct > write_precision
+
             pt = t / endtime * 100
             print("Loop done")
             
@@ -1731,52 +1739,52 @@ for repeat in range(repeatmax):
         # moving on to saving results for each run it if is turned on
         # repeat() # NR: What does this do?
 
-        if saveresults == 1:
-            # Automatic saving of average properties about the run in a .csv file
-            # Label file name to correspond to number of run i
-            filename = Savefilename + str(sid) + ".csv"
+    if saveresults == 1:
+        # Automatic saving of average properties about the run in a .csv file
+        # Label file name to correspond to number of run i
+        filename = Savefilename + str(sid) + ".csv"
 
-            # create heading titles to identify what is saved
-            SaveDataTitles = ["u_air", "u_water", "GDL_angle", "Wall_angle", "npores", "Max_Pore_radius", "L", "H", "W", "Total CPU Time (s)", "endtime", \
-                    "dt", "Saturation", "ACR", "Pressure Drop", "Ndrops", \
-                    "mean vol frac emerging", "mean vol frac isolated", "mean vol frac sidewall",
-                    "mean vol frac corner", \
-                            "mean vol frac capillary", "mean vol frac film"]
+        # create heading titles to identify what is saved
+        SaveDataTitles = ["u_air", "u_water", "GDL_angle", "Wall_angle", "npores", "Max_Pore_radius", "L", "H", "W", "Total CPU Time (s)", "endtime", \
+                "dt", "Saturation", "ACR", "Pressure Drop", "Ndrops", \
+                "mean vol frac emerging", "mean vol frac isolated", "mean vol frac sidewall",
+                "mean vol frac corner", \
+                        "mean vol frac capillary", "mean vol frac film"]
 
-            # Create list of saved variables to identify operating and average
-            # conditions
+        # Create list of saved variables to identify operating and average
+        # conditions
 
-            
-            timetest = 100.0 # just a fake value for timing
-            # TODO Check if the output is correct, done by ChatGPT
-            #  SaveData array containing various parameters
-            dt = dt[0] # unpack array
-            SaveData = np.array([uin, u_wav, theta_GDL * (180 / np.pi), theta_wall * (180 / np.pi),
-                                npores, Rpmax, L, H, W, np.sum(timetest), S[-1, 0], dt[0], 
-                                np.mean(Time[:, 2]), np.mean(Time[:, 3]), np.mean(S[:, 1]), 
-                                np.mean(Time[:, 1]), np.mean(RegimeSatSave), current_density, Sto])
+        
+        timetest = 100.0 # just a fake value for timing
+        # TODO Check if the output is correct, done by ChatGPT
+        #  SaveData array containing various parameters
+        dt = dt[0] # unpack array
+        SaveData = np.array([uin, u_wav, theta_GDL * (180 / np.pi), theta_wall * (180 / np.pi),
+                            npores, Rpmax, L, H, W, np.sum(timetest), S[-1, 0], dt[0], 
+                            np.mean(Time[:, 2]), np.mean(Time[:, 3]), np.mean(S[:, 1]), 
+                            np.mean(Time[:, 1]), np.mean(RegimeSatSave), current_density, Sto])
 
-            # Write the data and headings to a .csv file
-            filename = 'output.csv'
-            with open(filename, mode='w', newline='') as file:
+        # Write the data and headings to a .csv file
+        filename = 'output.csv'
+        with open(filename, mode='w', newline='') as file:
+            writer = csv.writer(file)
+            writer.writerow(SaveData)
+
+        # Append transient data for the simulation at every timestep
+        # Quick fix debug
+        RegimeSatSave = np.ones(S.shape[0])
+        transient_data = np.column_stack([S[:, 0], Time[:, 2], Time[:, 3], S[:, 1], Time[:, 1], RegimeSatSave, S[:, 3]])
+        with open(filename, mode='a', newline='') as file:
+            writer = csv.writer(file)
+            writer.writerows(transient_data)
+
+        # Save new data for regime distribution along the channel
+        if "segmentRegime" in globals(): # BUG not definied variables
+            filename2 = f'{Savefilename}{sid}_length.csv'
+            LengthData = np.column_stack([segmentRegime, avregime_new, np.asarray(segmentRegime.shape[0] * [vol_fraction]), np.asarray(segmentRegime.shape[0] * [av_vol_fraction])])
+            with open(filename2, mode='w', newline='') as file:
                 writer = csv.writer(file)
-                writer.writerow(SaveData)
-
-            # Append transient data for the simulation at every timestep
-            # Quick fix debug
-            RegimeSatSave = np.ones(S.shape[0])
-            transient_data = np.column_stack([S[:, 0], Time[:, 2], Time[:, 3], S[:, 1], Time[:, 1], RegimeSatSave, S[:, 3]])
-            with open(filename, mode='a', newline='') as file:
-                writer = csv.writer(file)
-                writer.writerows(transient_data)
-
-            # Save new data for regime distribution along the channel
-            if "segmentRegime" in globals(): # BUG not definied variables
-                filename2 = f'{Savefilename}{sid}_length.csv'
-                LengthData = np.column_stack([segmentRegime, avregime_new, np.asarray(segmentRegime.shape[0] * [vol_fraction]), np.asarray(segmentRegime.shape[0] * [av_vol_fraction])])
-                with open(filename2, mode='w', newline='') as file:
-                    writer = csv.writer(file)
-                    writer.writerows(LengthData)
+                writer.writerows(LengthData)
 
             # TODO VTK Plotting in matlab code
         # end of the if condition

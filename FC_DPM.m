@@ -1,4 +1,4 @@
-% ============ Mechanistic Channel Discrete Particle Model (MCDPM)==================
+%% ============ Mechanistic Channel Discrete Particle Model (MCDPM)==================
 
 %------------------------------------------------------------------------------------
 
@@ -71,23 +71,6 @@ for repeat=1:1:repeatmax
 sid = repeat;                        
 disp(['Starting Run Number: ' num2str(sid)]) % output run number (to see on screen)
 
-% clear D Time S RegimeSatSave Regime timetest % must clear to preallocate for next run
-% vtk = 0;                              % Vtk plotting of results at each time step (1 for on)
-% vtkplot = 10;                          % how many iterations to skip for vtk saving
-% serpentine_plot = 0;                  % Vtk plotting in serpentine arrangement (1 for on)
-% coalescence = 1;                      % Droplet Collision and Merge Algorithm (1 for on)                   
-% transport = 1;                        % Transport Algorithm on (1 for on) (IN PROGRESS)
-% evaporation = 0;                      % Evaporation Algorithm on (1 for on) (IN PROGRESS, UNREALISTIC RESULTS)
-% condensation = 0;                     % Condensation Algorithm (IN PROGRESS) (NOT WORKING, SYNTAX ERROR)
-% film_formation = 1;                   % Film Formation Regime (1 for on)
-% plug_formation = 1;                   % Plug Formation Regime (1 for on)
-% ct = 0;                               % iteration counter
-% saveresults = 1;                      % turn on to save results in .csv and .vtk of final timestep
-% timeplot = 0;                         % if you want to see transient Saturation,WCR,pressure
-% vdclimit = 2;                        % After how many iterations to plot the surface
-% gridRes = 10;                         % maximum resolution for grid (slow plotting)
-Droplets = [];                          % Droplets for all iterations
-
 clear D Time S RegimeSatSave Regime timetest % must clear to preallocate for next run
 vtk = 1;                              % Vtk plotting of results at each time step (1 for on)
 vtkplot = 1;                          % how many iterations to skip for vtk saving
@@ -99,7 +82,7 @@ condensation = 0;                     % Condensation Algorithm (IN PROGRESS)
 film_formation = 1;                   % Film Formation Regime (1 for on)
 plug_formation = 1;                   % Plug Formation Regime (1 for on)
 ct = 0;                               % iteration counter
-saveresults = 1;                      % turn on to save results in .csv and .vtk of final timestep
+saveresults = 0;                      % turn on to save results in .csv and .vtk of final timestep
 timeplot = 0;                         % if you want to see transient Saturation,WCR,pressure
 vdclimit = 2;                        % After how many iterations to plot the surface
 gridRes = 50;                         % maximum resolution for grid (slow plotting)
@@ -134,7 +117,7 @@ Active_Area = (L*W)*2;                       % Active Area (L*W) + 2 half channe
 Active_Area = 1.5125e-05;                    % Or specify cell cross-section
 %current = OPC(repeat,1)*Active_Area;        % Specify current externally
 current = 10000*Active_Area;                 % Operating current (must change numerical value)
- current_density = current/Active_Area;       % Current density based on active area
+current_density = current/Active_Area;       % Current density based on active area
 
 % Operating Parameters needed for transport algorithm
 xo2 = 0.21;                                 % fraction of O2
@@ -178,12 +161,12 @@ npores=round(7*(W*L*1000000));                              % set number of inje
 Rpmax = (50e-6)/2;                                % maximum pore radius                                
 %Rpmax = 100e-6;                                  % maximum pore radius (VoF compare)
 %xp = rand(npores,1).*(W-(2.*Rpmax)) + Rpmax;      % x coord of pores ensures no pore touches wall due to Rpmax
-xp = linspace(Rpmax, W - Rpmax, npores)';          % adjust for debugging
+xp = linspace(Rpmax, W - Rpmax, npores)';
 %xp = rand(npores,1)*(W);                         % x coord of pores (random)
 %xp = ones(npores,1)*(W/2);                       % x coord of pores (ordered)
 yp = zeros(npores,1);                             % y coord of pores (set to zero)
 %zp = rand(npores,1)*(L/1.0005);                   % z coord of pores (random along channel)
-zp = linspace(0, 1, npores)' * (L / 1.0005);      % adjust for debugging
+zp = linspace(0,1, npores)' * (L / 1.0005); 
 %zp = ones(npores,1)*(L/2);                       % z coord of pores (ordered)
 %set_pore_points                                  % externally set pore locations from .csv
 %VoF_Straight_Pores_2                             % Sets pore data for VOF comparison simulation
@@ -333,7 +316,6 @@ df=@(h)  (a.*h.^2).*3 + (b.*h).*2 + c;
      f1_error=1e-9;
 iter=0;
 w=0.7;
-
      while sqrt(abs(transpose(holde-hnew)*(holde-hnew)))>1e-12 %solving the height equation equation (Newton iterations)
          hnew=h1 - (w.*df(h1)).\f(h1);
          holde=h1;
@@ -382,8 +364,8 @@ courant = 0.1;
 visualiseDropletCounter = 0;
 
 %% Start Time Integration 
-for tt=0:1:400%100000000000 %maximum time loop
-    %exportWorkspaceToJSON("matlab-dpm-start-" + num2str(tt) + "-L369.json")
+for tt=0:1:200 %maximum time loop
+
 %%============= Initialise simulation with droplets already present ==============
  if t==0
 %     Example of introducing artificial droplets
@@ -428,6 +410,8 @@ tic;
 ic = ic + 1;                     % iteration counter
 plotlimcount = plotlimcount + 1; % plotting iteration counter
 
+
+
 if transport==1 %solves transport equations if transport ==1
 %transport of water vapour explicit
 Cwn=Cw;
@@ -449,7 +433,7 @@ Cw(:,i)=Cwn(:,i) + dt.*((u_a(:,i-1).*Cwn(:,i-1) - u_a(:,i).*Cwn(:,i))./dz)...
 % 
  Co2(:,i)=Co2n(:,i) + dt.*((u_a(:,i-1).*Co2n(:,i-1) - u_a(:,i).*Co2n(:,i))./dz)...
                     + dt.*(Do2.*((Co2n(:,i-1)- 2.*Co2n(:,i) + Co2n(:,i+1))./dz.^2))...
-                    - dt.*(((current_density.*W.*dz)/(4*96487))./(H*W*dz)); % 96487 Faraday Konstante
+                    - dt.*(((current_density.*W.*dz)/(4*96487))./(H*W*dz));
 
 % droplet temperature update D(:,27)=Td
 
@@ -548,7 +532,7 @@ end
 %% ============== injection volume balance ============
 %D(D(:,1)==0,19)=0;
 
-    D(:,1) = D(:,1) + ((D(:,2) - D(:,19)).*dt);
+D(:,1) = D(:,1) + ((D(:,2) - D(:,19)).*dt);
 %D(:,1) = D(:,1) + ((D(:,2)).*dt)- D(:,19);
 
 if evaporation==1
@@ -556,7 +540,6 @@ if evaporation==1
 D(:,27) = D(:,27) + (h_conv.*D(:,14).*(Tbulk - D(:,27))./(rhow.*D(:,1).*Cpw)).*dt...
                   - (hlv.*(D(:,19).*rhow)./(rhow.*D(:,1).*Cpw)).*dt;
 end
-%exportWorkspaceToJSON("matlab-13-evaporation-1.json")
 
 % if D(:,1)<0
 %     break
@@ -570,8 +553,7 @@ D(D(:,1)<0,1)=0;
 
 %%===========  momemtum balance (Newton second law) ===================%%
 
-%dvdt=subplus((D(:,23)-D(:,24))./(D(:,1).*rhow));            % acceleration update
-dvdt = max((D(:,23)-D(:,24))./(D(:,1).*rhow), 0);
+dvdt=subplus((D(:,23)-D(:,24))./(D(:,1).*rhow));            % acceleration update
 % move=D(:,20)>0;
 % dvdt(move)=(D(move,23)-D(move,24))./(D(move,1).*rhow);    % acceleration update
 
@@ -723,8 +705,6 @@ if timer_tic_coal == 1
  clear coal
  clear d1 d2
  clear s G K ij k
- % Ich vermute, dass hier ein Bug vorliegt, dass bei der Übersetzung nach
- % Python es an dieser Stelle zu Problemen kam
  D = D(any(D,2),:); 
  end
  D((D(:,3)==0 & D(:,4)==0 & D(:,5)==0),:) = D((D(:,3)==0 & D(:,4)==0 & D(:,5)==0),:).*0; %added 26/06/2020 fixes coalescence problem
@@ -777,7 +757,6 @@ end
  
   %% Create Droplet Classes
   tic
-  
   D0 = find(D(:,6)==0); %Find all droplets that use equation 0
   D1 = find(D(:,6)==1); %Find all droplets that use stage 1
   D2 = find(D(:,6)==2); %Find all droplets that use stage 2
@@ -1332,7 +1311,6 @@ DP(D(:,6)==7)=DPplug;
 %% ==================  Evaporation (IN PROGRESS) ====================
 
 if evaporation==1
- %exportWorkspaceToJSON("matlab-14-evaporation-1.json")
 % As=A(:,14) surface area of droplets
 % Find channel segments they are evaporating to
 % D(:,5) is z location
@@ -1416,8 +1394,8 @@ kg=(1.97*10^-4).*(T.^0.858);                    %thermal conductivity of air
 alphag=kg./(Cpg.*rhog);                         %thermal diffusivity of air
 mug= (1.691*10^-5)+(4.984*10^-8.* (T-273)) -(3.187*10^-11 .* (T-273).^2)+(1.319*10^-14 .* (T-273).^3);
 hlv =((-2.5464.*D(:,27))+2503.6).*1000;               %latent heat of vaporisation/condensation                  
-%AverageRH(ic,:) = RH;
-%exportWorkspaceToJSON("matlab-15-evaporation-1.json")
+AverageRH(ic,:) = RH;
+
 %%Initialise simulation with droplets already present
 
 end
@@ -1426,7 +1404,7 @@ Ps=Psat(T);
 RH=(Cw.*8.314.*T)./Ps;
 
 %% =============== Condesnation (IN PROGRESS) =================
-%exportWorkspaceToJSON("matlab-12-L1409-transport-1.json");
+
  if condensation==1
      
 Cc=(RH-1).*Psat(T)./8.314.*T;
@@ -1729,10 +1707,10 @@ av_vol_frac_i = av_vol_frac;
  %End of the time loop for simulation
  %calculate percentage complete time
  pt = (t./(endtime)).*100;
-Droplets = [Droplets; [D, tt * ones(size(D,1), 1)]];
+no_droplets(tt + 1) = size(D,1);
+vol_droplets(tt + 1) = sum(D(:, 1));
 end
-tt
-csvwrite("400-rounds-matlab.csv", Droplets);
+
 % End of the time step loop
 % Moving on to saving results for each run if it is turned on
 
@@ -1747,7 +1725,7 @@ repeat % displays the simulation iteration number for tracking progress
     SaveDataTitles = ['u_air' 'u_water' 'GDL_angle' 'Wall_angle' ...
     'npores' 'Max_Pore_Radius' 'L' 'H' 'W' 'Total CPU Time (s)' 'endtime'...
     'dt' 'Saturation' 'ACR' 'Pressure Drop' 'Ndrops' 'mean vol frac emerging'...
-    'mean vol frac isolated' 'mean vol frac ' 'mean vol frac corner' 'mean vol frac capillary' 'mean vol frac film'];
+    'mean vol frac isolated' 'mean vol frac sidewall' 'mean vol frac corner' 'mean vol frac capillary' 'mean vol frac film'];
   
    % Create list of saved variables to identify operating and average conditions.
     SaveData = [uin u_wav theta_GDL.*(180/pi()) theta_wall.*(180/pi())...
@@ -1755,7 +1733,6 @@ repeat % displays the simulation iteration number for tracking progress
     
    % Write the data and the headings to a .csv file
     csvwrite(filename,SaveData);
-    disp(filename)
 
    % After the first row in the .csv, now save the transient data for the simulation at every timestep.
                     %time  , saturation, ACR,   pressure ndrops . regimes , droplet velocities av           
@@ -1764,8 +1741,8 @@ repeat % displays the simulation iteration number for tracking progress
     % save the file
     filename2=[Savefilename num2str(sid) '_length' '.csv'];
     % saving new data for regime distribution along the channel
-    %LengthData = [segmentRegime' avregime_new vol_fraction' av_vol_frac'];
-    %csvwrite(filename2,LengthData);
+    LengthData = [segmentRegime avregime_new vol_fraction' av_vol_frac'];
+    csvwrite(filename2,LengthData);
 
     % write vtk of last time step value (to see the final distribution using paraView.
 
@@ -1785,8 +1762,6 @@ repeat % displays the simulation iteration number for tracking progress
 
 
 end
-
-%exportWorkspaceToJSON("matlab-dpm-final.json")
 
 % To visualise the results, the best way is to load .vtk files into paraView. Then use Glyph filter -> Spheres -> adjust radius using the scalar of
 % radius. Then clip the spheres where the channel location would be, this will give you the correct distribution.

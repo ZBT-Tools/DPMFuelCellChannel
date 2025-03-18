@@ -14,8 +14,10 @@ repeatmax = 1
 # later it will be extended to use several runs, but at first only one run
 for repeat in range(repeatmax):
     sid = repeat
-    max_iter = 400
+    max_iter = 200
     Snew = np.zeros((max_iter, 4))
+    no_droplets = []
+    volume_droplets = []
 
     print(f"Starting Run Number: {repeat}") # TODO replace the 1 with repeat later. DONE
     # Those variables are used for the control of the program, currently those are only
@@ -36,7 +38,7 @@ for repeat in range(repeatmax):
     Savefilename = "results_"   # template for the file name to save results
     timeplot = 0                # If you want to see transient Saturation, WCR, pressure
     vdclimit = 2                # After how many interation to plot the surface
-    gridRes = 10                # maximum resolutoin for grid (slow plotting)
+    gridRes = 50                # maximum resolutoin for grid (slow plotting)
 
     ## Model Initial and Boundary Conditions
 
@@ -352,12 +354,13 @@ for repeat in range(repeatmax):
             # D[:, 1] = 5.98e-11 # m3
         
         # adaptive time step
-        adapt_t = courant * (0.001) / D[:, 20]
+        adapt_t = courant * (0.001) / D[:, 19]
         adapt_t = np.nan_to_num(adapt_t, posinf = dtorig)
         dt = np.asarray([np.min(adapt_t)])
         
         # NR: What does this condition?
-        if np.max(D[:, 22] / D[:, 23]) > 0.999: 
+        # np.nanmax is used, since the max function in matlab ignores nan at zero divide exception
+        if np.nanmax(D[:, 22] / D[:, 23]) > 0.999: 
             dt2 = np.asarray([1e-3])
 
         dt2 = np.asarray([dt2])
@@ -579,7 +582,7 @@ for repeat in range(repeatmax):
         water_cond = np.sum(D[water_removed], 0) # new addition, track water removed
         newmatrix = np.where(D[:, 4] - D[:, 12] < L)
         D = D[newmatrix, :]
-        D = D[0, :, :] # Adjust the shape, why does it happen?
+        D = D[0, :, :] # Adjust the shape, why does it happen? -> Because np.where returns a tuple of arrays
 
         # timing in matlab
         # timetest[ic, 1] = toc
@@ -1733,6 +1736,8 @@ for repeat in range(repeatmax):
             # end of the if condition with ct > write_precision
 
             pt = t / endtime * 100
+            no_droplets.append(D.shape[0])
+            volume_droplets.append(np.sum(D[:, 0]))
             print("Loop done")
             
             # end of the time loop for simulation with for i in tt...

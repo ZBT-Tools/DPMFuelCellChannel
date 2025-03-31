@@ -86,7 +86,14 @@ saveresults = 0;                      % turn on to save results in .csv and .vtk
 timeplot = 0;                         % if you want to see transient Saturation,WCR,pressure
 vdclimit = 2;                        % After how many iterations to plot the surface
 gridRes = 50;                         % maximum resolution for grid (slow plotting)
-
+max_iter = 200;                        % Maximum time iteration
+%% Storing Positions
+pos_x = zeros(70, max_iter);
+pos_y = zeros(70, max_iter);
+pos_z = zeros(70, max_iter);
+%% Storing Topologies
+topologies_values = 9 * ones(max_iter+1, 10);
+topologies_freq = 9 * ones(max_iter+1, 10);
 %% Model Initial & Boundary Conditions
 
 % Channel Dimensions
@@ -364,7 +371,7 @@ courant = 0.1;
 visualiseDropletCounter = 0;
 
 %% Start Time Integration 
-for tt=0:1:200 %maximum time loop
+for tt=0:1:max_iter %maximum time loop
 
 %%============= Initialise simulation with droplets already present ==============
  if t==0
@@ -1707,8 +1714,18 @@ av_vol_frac_i = av_vol_frac;
  %End of the time loop for simulation
  %calculate percentage complete time
  pt = (t./(endtime)).*100;
-no_droplets(tt + 1) = size(D,1);
+ pos_x(1:size(D,1), tt+1) = D(:, 3);
+ pos_y(1:size(D,1), tt+1) = D(:, 4);
+ pos_z(1:size(D,1), tt+1) = D(:, 5);
+
+ no_droplets(tt + 1) = size(D,1);
 vol_droplets(tt + 1) = sum(D(:, 1));
+ %[gc, gr] = groupcounts(D(:, 6)');
+ [unique_val, ~, idx] = unique(D(:, 6));
+ frequencies = accumarray(idx, 1);
+ topologies_values(tt+1, 1:size(unique_val,1)) = unique_val';
+ topologies_freq(tt+1, 1:size(frequencies,1)) = frequencies';
+
 end
 
 % End of the time step loop

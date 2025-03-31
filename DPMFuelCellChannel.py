@@ -16,8 +16,13 @@ for repeat in range(repeatmax):
     sid = repeat
     max_iter = 200
     Snew = np.zeros((max_iter, 4))
+    x_positions = np.zeros((70, max_iter))
+    y_positions = np.zeros((70, max_iter))
+    z_positions = np.zeros((70, max_iter))
     no_droplets = []
     volume_droplets = []
+    topologies = []
+
 
     print(f"Starting Run Number: {repeat}") # TODO replace the 1 with repeat later. DONE
     # Those variables are used for the control of the program, currently those are only
@@ -1738,6 +1743,12 @@ for repeat in range(repeatmax):
             pt = t / endtime * 100
             no_droplets.append(D.shape[0])
             volume_droplets.append(np.sum(D[:, 0]))
+            last_index = D.shape[0]
+            x_positions[0:last_index, tt] = D[:, 2]
+            y_positions[0:last_index, tt] = D[:, 3]
+            z_positions[0:last_index, tt] = D[:, 4]
+            unique, counts = np.unique(D[:, 5], return_counts = True)
+            topologies.append(dict(zip(unique, counts)))
             print("Loop done")
             
             # end of the time loop for simulation with for i in tt...

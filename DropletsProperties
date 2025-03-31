@@ -4,7 +4,7 @@ Spalte Variable	Bedeutung
 3	xp	x coordinate of pores 
 4	yp	y coordinate of pores 
 5	zp	z coordinate of pores 
-6	E 	Equation number, used for the coalescence algorithm
+6	E 	Equation number, used for the coalescence algorithm = Topology
 7	Rd 	Radius
 8	Rc 	contact radius
 9	Rp 	Radius of pore

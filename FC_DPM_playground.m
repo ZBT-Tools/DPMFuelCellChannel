@@ -92,14 +92,14 @@ pos_x = zeros(70, max_iter);
 pos_y = zeros(70, max_iter);
 pos_z = zeros(70, max_iter);
 %% Storing Topologies
-topologies_gr = 9 * ones(10, 1);
-topologies_gc = 9 * ones(10, 1);
+topologies_values = 9 * ones(max_iter+1, 10);
+topologies_freq = 9 * ones(max_iter+1, 10);
 %% Model Initial & Boundary Conditions
 
 % Channel Dimensions
 H = 0.001;                             % channel height (m)
 W = 0.001;                             % channel width (m)
-L = 0.01;                              % channel length (m)
+L = 0.02;                              % channel length (m)
 % L = channel_length(repeat)
 
 xmin = 0;                             % min xaxis
@@ -1720,8 +1720,11 @@ av_vol_frac_i = av_vol_frac;
 
  no_droplets(tt + 1) = size(D,1);
 vol_droplets(tt + 1) = sum(D(:, 1));
- [gc, gr] = groupcounts(D(:, 6)');
- topologies_gc(tt, 1:size(gc,1))
+ %[gc, gr] = groupcounts(D(:, 6)');
+ [unique_val, ~, idx] = unique(D(:, 6));
+ frequencies = accumarray(idx, 1);
+ topologies_values(tt+1, 1:size(unique_val,1)) = unique_val';
+ topologies_freq(tt+1, 1:size(frequencies,1)) = frequencies';
 
 end
 

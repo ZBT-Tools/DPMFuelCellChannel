@@ -3,3 +3,7 @@
 __pycache__/
 jul/
 *.log
+./bin/
+./lib/
+./lib64/
+./pyvenv.cfg

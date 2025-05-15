@@ -3,9 +3,7 @@ import matplotlib.pyplot as plt
 from scipy.sparse import coo_matrix, triu
 import matplotlib.pyplot as plt
 import csv
-#from export_namespace import export_namespace_to_json
 from store_hdf5 import save_data_to_hdf5
-
 
 # Model initialisation
 ## Model Visualisation and Saving Settings
@@ -16,7 +14,7 @@ repeatmax = 1
 for repeat in range(repeatmax):
     sid = repeat
     max_iter = 100
-    Snew = np.zeros((max_iter+1, 4))
+    Snew = np.zeros((max_iter, 4))
     x_positions = np.zeros((70, max_iter))
     y_positions = np.zeros((70, max_iter))
     z_positions = np.zeros((70, max_iter))
@@ -51,7 +49,7 @@ for repeat in range(repeatmax):
     # Channel Dimensions
     H = 0.001                   # channel height (m)
     W = 0.001                   # channel width (m)
-    L = 0.02                    # channel length (m)
+    L = 0.01                    # channel length (m)
     # TODO: What means the following line in the original code?
     # L = channel_length(repeat)
 
@@ -342,7 +340,7 @@ for repeat in range(repeatmax):
 
     
     ## Start time Intergration
-    for tt in range(max_iter+1): # maximum time loop
+    for tt in range(max_iter): # maximum time loop
         # Initialise simulation with droplets already present
         # export_namespace_to_json(f"python-dpm-start-{tt}-L337.json", globals())
         if t == 0:
@@ -1013,8 +1011,8 @@ for repeat in range(repeatmax):
             ## Capillary bridge
 
             if F5.size != 0:
-                if "z51" in globals():
-                    del z51
+
+                del z51
                 # Calculations
                 V5 = F5[:, 0]
                 z51 = (W / 2) / np.cos(theta_wall) * (1 - np.cos((np.pi / 2) - theta_wall))
@@ -1063,7 +1061,7 @@ for repeat in range(repeatmax):
             if "h5" in globals():
                 del h5
 
-            ## Plug # empty for now 
+            ## Plug # empty for now # NR: What does it mean? Is the code dead?
             if F6.size != 0:
                 # New addition 16/07/2020 Inertial, viscous, capillary balance relvelocity
                 rel_v6 = uin - F6[:, 19]  # Adjusted for 0-based indexing
@@ -1093,8 +1091,7 @@ for repeat in range(repeatmax):
 
                 # Newton-Raphson iterations to solve for h6
                 while np.sqrt(np.abs(np.dot(holde6 - hnew6, holde6 - hnew6.T))) > 1e-12:
-                    hnew6 = h16 - f6(h16) / (w6 * df6(h16))
-                    #hnew6 = h16 - np.linalg.solve(w6 * df6(h16), f6(h16))
+                    hnew6 = h16 - np.linalg.solve(w6 * f6(h16) / df6(h16))
                     holde6 = h16
                     h16 = hnew6
                     iter6 += 1
@@ -1624,7 +1621,7 @@ for repeat in range(repeatmax):
             #  ========== Determine Droplet Regimes ========== 
                     
             # Calculate the regime volume
-            RegimeVolume = np.array([np.sum(D[D[:, 5] == i, 0]) for i in range(0, 8)])
+            RegimeVolume = np.array([np.sum(D[D[:, 5] == i, 0]) for i in range(1, 8)])
 
             # Calculate regime saturation
             RegimeSaturation = RegimeVolume / np.sum(RegimeVolume)
@@ -1746,13 +1743,13 @@ for repeat in range(repeatmax):
             no_droplets.append(D.shape[0])
             volume_droplets.append(np.sum(D[:, 0]))
             last_index = D.shape[0]
-            # x_positions[0:last_index, tt] = D[:, 2]
-            # y_positions[0:last_index, tt] = D[:, 3]
-            # z_positions[0:last_index, tt] = D[:, 4]
+            x_positions[0:last_index, tt] = D[:, 2]
+            y_positions[0:last_index, tt] = D[:, 3]
+            z_positions[0:last_index, tt] = D[:, 4]
             unique, counts = np.unique(D[:, 5], return_counts = True)
             topologies.append(dict(zip(unique, counts)))
-            save_data_to_hdf5(vars(), dict(), f"Modification1/iteration-{tt}")
-            #print("Loop done")
+            save_data_to_hdf5(vars(), dict(), f"Modification/iteration-{tt}")
+            print("Loop done")
             
             # end of the time loop for simulation with for i in tt...
         # moving on to saving results for each run it if is turned on
@@ -1807,13 +1804,13 @@ for repeat in range(repeatmax):
 
             # TODO VTK Plotting in matlab code
         # end of the if condition
-#        if tt == 0:
-#            Droplets = np.hstack((D, (tt+1) * np.ones((D.shape[0], 1))))
-#        else:
-#           Droplets = np.vstack((Droplets,np.hstack((D, (tt+1) * np.ones((D.shape[0], 1))))))
+        # if tt == 0:
+        #     Droplets = np.hstack((D, (tt+1) * np.ones((D.shape[0], 1))))
+        # else:
+        #     Droplets = np.vstack((Droplets,np.hstack((D, (tt+1) * np.ones((D.shape[0], 1))))))
 
 # np.savetxt("400-rounds-Droplets-python.csv", Droplets, delimiter = ",")
 # np.savetxt("400-rounds-S-python.csv", Snew, delimiter = ",")
 # end of the main loop for repeat 
 # export_namespace_to_json(f"python-dpm-final.json", globals())
-print(Snew)
+# print(Snew)

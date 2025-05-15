@@ -6,6 +6,9 @@ import os
 import logging
 from typing import Any, Callable, Dict, Optional
 
+# Setup logging
+logging.basicConfig(level=logging.INFO, format="%(levelname)s:%(message)s")
+
 def save_dict_to_hdf5(group, data_dict, attributes=None):
     """
     Save selected types from a dictionary into an HDF5 group.
@@ -16,12 +19,15 @@ def save_dict_to_hdf5(group, data_dict, attributes=None):
     - attributes (dict, optional): Metadata attributes to add to the group.
     """
     for key, value in data_dict.items():
-        if isinstance(value, (int, float, str)):
+        if isinstance(value, (int, float)):
             group.create_dataset(key, data=value)
+        elif isinstance(value, str):
+            if not value.startswith("__"):              # remove __ file__ etc.
+                group.create_dataset(key, data=value)
         elif isinstance(value, np.ndarray):
             group.create_dataset(key, data=value)
         else:
-            print(f"Skipping key '{key}' with unsupported type: {type(value)}")
+            logging.info(f"Skipping key '{key}' with unsupported type: {type(value)}")
 
     if attributes:
         for attr_key, attr_val in attributes.items():
@@ -47,31 +53,64 @@ def save_data_to_hdf5(data:dict, metadata:dict, groupname:str):
 
 
 
-# Setup logging
-logging.basicConfig(level=logging.INFO, format="%(levelname)s:%(message)s")
 
-def compare_data(a: Any, b: Any, float_tol: float = 1e-6) -> bool:
+
+def compare_data(a: Any, b: Any, aname: str, bname: str, float_tol: float = 1e-14) -> bool:
     """
     Compare two data elements (int, float, string, or numpy array) with robustness to floating point errors.
     """
     if isinstance(a, np.ndarray) and isinstance(b, np.ndarray):
+        # check if both arrays are empty
+        if a.size == 0 and b.size == 0:
+            return True
+        
+        # shape mismatch
         if a.shape != b.shape:
-            logging.debug(f"Shape mismatch: {a.shape} vs {b.shape}")
+            logging.warning(f"Shape mismatch: {a.shape} vs {b.shape}")
             return False
-        if np.issubdtype(a.dtype, np.floating) or np.issubdtype(b.dtype, np.floating):
-            return np.allclose(a, b, atol=float_tol, rtol=0)
+
+        # comparison of floating point arrays
+        if np.issubdtype(a.dtype, np.floating) and np.issubdtype(b.dtype, np.floating):
+            result = np.allclose(a, b, atol=float_tol, rtol=0, equal_nan=True)
+            if not result:
+                # Find where they differ
+                diff_indices = np.where(np.abs(a - b) > float_tol)
+                if aname == bname:
+                    logging.warning(f"Arrays {aname} not equal within tolerance (atol={float_tol}).")
+                else:
+                    logging.warning(f"Arrays {aname} and {bname} not equal within tolerance (atol={float_tol}).")
+                if len(diff_indices) > 30:
+                    logging.warning(f"Differences in {a} and {b} at {len(diff_indices)} indices")
+                else:
+                    logging.warning(f"Differences at indices: {diff_indices}")
+                    logging.warning(f"a[{diff_indices}] = {a[diff_indices]}")
+                    logging.warning(f"b[{diff_indices}] = {b[diff_indices]}")
+            return result
+        # non floating point arrays
         else:
-            return np.array_equal(a, b)
+            result = np.array_equal(a,b)
+            if not result:
+                logging.warning(f"Equality mismatch for variable '{aname}' (base line) vs '{bname}'")
+            return result
+        
+    # regular floats
     elif isinstance(a, float) or isinstance(b, float):
-        return abs(float(a) - float(b)) <= float_tol
+        result = abs(float(a) - float(b)) <= float_tol
+        if not result:
+            logging.warning(f"floating point mismatch of {aname} (base line) and {bname}. Difference {a - b : .2E}")
+        return result
+    
     else:
-        return a == b
+        result = a == b
+        if not result:
+            logging.warning(f"Data mismatch of {aname}(base line) and {bname}")
+        return result
 
 def compare_hdf5_groups(
     file_path: str,
     group1_name: str,
     group2_name: str,
-    compare_func: Callable[[Any, Any], bool],
+    compare_func: Callable[[Any, Any, str, str], bool],
     name_mapping: Optional[Dict[str, str]] = None
 ) -> None:
     """
@@ -103,6 +142,10 @@ def compare_hdf5_groups(
             if name_mapping and var in name_mapping:
                 var2 = name_mapping[var]
 
+
+            if var1 == "__file__" or var2 == "__file__":
+                continue
+
             if var1 not in group1:
                 logging.warning(f"Variable '{var1}' is missing in group '{group1_name}'")
                 differences += 1
@@ -116,8 +159,9 @@ def compare_hdf5_groups(
             data1 = group1[var1][()]
             data2 = group2[var2][()]
 
-            if not compare_func(data1, data2):
-                logging.warning(f"Data mismatch for variable '{var1}' (group '{group1_name}') vs '{var2}' (group '{group2_name}')")
+
+            if not compare_func(data1, data2, var1, var2):
+                #logging.warning(f"Data mismatch for variable '{var1}' (group '{group1_name}') vs '{var2}' (group '{group2_name}')")
                 differences += 1
         logging.warning(f"Number of differences: {differences}")
 

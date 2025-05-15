@@ -2,7 +2,7 @@ from store_hdf5 import compare_hdf5_groups, compare_data
 
 iterations2check = [0, 10, 50, 99]
 base_group = "Base"
-modified_group = "Modification1"
+modified_group = "Modification"
 file = "data.h5"
 
 for iter in iterations2check:

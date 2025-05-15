@@ -1804,13 +1804,13 @@ for repeat in range(repeatmax):
 
             # TODO VTK Plotting in matlab code
         # end of the if condition
-        if tt == 0:
-            Droplets = np.hstack((D, (tt+1) * np.ones((D.shape[0], 1))))
-        else:
-            Droplets = np.vstack((Droplets,np.hstack((D, (tt+1) * np.ones((D.shape[0], 1))))))
+        # if tt == 0:
+        #     Droplets = np.hstack((D, (tt+1) * np.ones((D.shape[0], 1))))
+        # else:
+        #     Droplets = np.vstack((Droplets,np.hstack((D, (tt+1) * np.ones((D.shape[0], 1))))))
 
-np.savetxt("400-rounds-Droplets-python.csv", Droplets, delimiter = ",")
-np.savetxt("400-rounds-S-python.csv", Snew, delimiter = ",")
+# np.savetxt("400-rounds-Droplets-python.csv", Droplets, delimiter = ",")
+# np.savetxt("400-rounds-S-python.csv", Snew, delimiter = ",")
 # end of the main loop for repeat 
 # export_namespace_to_json(f"python-dpm-final.json", globals())
-print(Snew)
+# print(Snew)

@@ -111,7 +111,8 @@ def compare_hdf5_groups(
     group1_name: str,
     group2_name: str,
     compare_func: Callable[[Any, Any, str, str], bool],
-    name_mapping: Optional[Dict[str, str]] = None
+    name_mapping: Optional[Dict[str, str]] = None,
+    not_used_variables : set = None
 ) -> None:
     """
     Compare datasets within two groups in an HDF5 file using a custom comparison function.
@@ -139,6 +140,10 @@ def compare_hdf5_groups(
             var1 = var
             var2 = var
 
+            # filter out all non used variables (like not used or hidden in a function)
+            if not_used_variables is not None:
+                if var2 in not_used_variables:
+                    continue
             if name_mapping and var in name_mapping:
                 var2 = name_mapping[var]
 
@@ -196,5 +201,6 @@ if __name__ == "__main__":
         group1_name="GroupA",
         group2_name="GroupB",
         compare_func=compare_data,
-        name_mapping={"string_test" : "string_test2"}
+        name_mapping={"string_test" : "string_test2"},
+        not_used_variables={"adapt_t"}
     )

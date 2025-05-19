@@ -91,3 +91,19 @@ def perform_transport(Cw, Co2, V_air, dt, u_a, Dh2o, dz, Do2, W, H, current_dens
 
             return RH
         # end of the if condition Transport == 1
+
+def update_water_flow_rate(number_droplets, droplet_radius, droplet_zcoord, droplet_xcoord, droplet_ycoord, zp, xp, yp, poresize, volume_flow_water_pore, flow_rate):
+    for i in np.arange(0, number_droplets):
+        # improve speed algorithm
+        # TODO insert commented lines
+
+        distance_compare = droplet_radius[i] + (poresize) > np.sqrt((droplet_zcoord[i] - zp)**2 + (droplet_xcoord[i] - xp)**2 + (droplet_ycoord[i]- yp)**2)
+        flow_rate[i] = np.sum(distance_compare) * volume_flow_water_pore
+
+        if droplet_zcoord[i] == 1:
+            flow_rate[i] = volume_flow_water_pore
+
+        if droplet_zcoord[i] == 0:
+            flow_rate[i] = volume_flow_water_pore
+
+    return flow_rate

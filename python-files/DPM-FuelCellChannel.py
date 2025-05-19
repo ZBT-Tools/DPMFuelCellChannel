@@ -5,7 +5,7 @@ import matplotlib.pyplot as plt
 import csv
 from store_hdf5 import save_data_to_hdf5
 
-from util import calc_timestep, perform_transport
+from util import calc_timestep, perform_transport, update_water_flow_rate
 
 # Model initialisation
 ## Model Visualisation and Saving Settings
@@ -460,18 +460,21 @@ for repeat in range(repeatmax):
 
         if timer_tic == 1:
             if D.shape[0] > 1:
-                for i in np.arange(0, D.shape[0]):
-                    # improve speed algorithm
-                    # TODO insert commented lines
+                D[:, 1] = update_water_flow_rate(D.shape[0], droplet_radius=D[:, 6], droplet_zcoord=D[:,4], droplet_xcoord=D[:,2], droplet_ycoord=D[:,3],
+                                                 zp=zp, xp=xp, yp=yp, poresize=poresize, volume_flow_water_pore=volume_flow_water_pore,
+                                                 flow_rate = D[:, 1])
+                # for i in np.arange(0, D.shape[0]):
+                #     # improve speed algorithm
+                #     # TODO insert commented lines
 
-                    distance_compare = D[i, 6] + (poresize) > np.sqrt((D[i, 4] - zp)**2 + (D[i, 2] - xp)**2 + (D[i,3] - yp)**2)
-                    D[i,1] = np.sum(distance_compare) * volume_flow_water_pore
+                #     distance_compare = D[i, 6] + (poresize) > np.sqrt((D[i, 4] - zp)**2 + (D[i, 2] - xp)**2 + (D[i,3] - yp)**2)
+                #     D[i,1] = np.sum(distance_compare) * volume_flow_water_pore
 
-                    if D[i,5] == 1:
-                        D[i,1] = volume_flow_water_pore
+                #     if D[i,5] == 1:
+                #         D[i,1] = volume_flow_water_pore
 
-                    if D[i,5] == 0:
-                        D[i, 1] = volume_flow_water_pore
+                #     if D[i,5] == 0:
+                #         D[i, 1] = volume_flow_water_pore
             timer_tic = -1
         # end of the if condition timer_tic == 1
 
@@ -1753,7 +1756,7 @@ for repeat in range(repeatmax):
             z_positions[0:last_index, tt] = D[:, 4]
             unique, counts = np.unique(D[:, 5], return_counts = True)
             topologies.append(dict(zip(unique, counts)))
-            save_data_to_hdf5(vars(), dict(), f"Modification-02/iteration-{tt}")
+            save_data_to_hdf5(vars(), dict(), f"Modification-03/iteration-{tt}")
             print("Loop done")
             
             # end of the time loop for simulation with for i in tt...

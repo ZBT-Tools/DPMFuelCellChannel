@@ -1,8 +1,9 @@
 from store_hdf5 import compare_hdf5_groups, compare_data
 
-iterations2check = [0, 10, 50, 99]
+iterations2check = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 99]
+# iterations2check = [0]
 base_group = "Base"
-modified_group = "Modification-03"
+modified_group = "Modification-11"
 file = "data.h5"
 not_used_variables = {"adapt_t",
                       "uaprox",
@@ -11,7 +12,16 @@ not_used_variables = {"adapt_t",
                       "Tn",
                       "Cwn",
                       "dt2",
-                      "distance_compare"}
+                      "distance_compare",
+                      "dvdt",
+                      "r3find_plus",
+                      "r6find",
+                      "r3find_minus",
+                      "r7find",
+                      "r5find", "r4find",
+                      "r5find2", "j", "d2", 
+                      "row_indices", "d1", "col_indices", "sorted_indices",
+                      "DR", "i", "ik"}
 
 for iter in iterations2check:
     group_baseline = base_group + f"/iteration-{iter}"

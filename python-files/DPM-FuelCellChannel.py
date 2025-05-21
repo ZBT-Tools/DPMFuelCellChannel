@@ -5,7 +5,7 @@ import matplotlib.pyplot as plt
 import csv
 from store_hdf5 import save_data_to_hdf5
 
-from util import calc_timestep, perform_transport, update_water_flow_rate
+from util import calc_timestep, perform_transport, update_water_flow_rate, inject_volume, balance_momentum, update_classification, collide_droplets, mark_coalescence_pairs
 
 # Model initialisation
 ## Model Visualisation and Saving Settings
@@ -479,33 +479,40 @@ for repeat in range(repeatmax):
         # end of the if condition timer_tic == 1
 
         ## ========== Injection volume balance ========== 
-        D[:, 0] = D[:, 0] + ((D[:,1] - D[:, 18]) * dt)
+        D= inject_volume(D, dt)
+        # D[:, 0] = D[:, 0] + ((D[:,1] - D[:, 18]) * dt)
 
-        if evaporation == 1:
-            D[:, 26] = D[:, 26] + (h_conv * D[:, 13] * (Tbulk - D[:, 26])) / (rhow * D[:, 0] * Cpw) * dt - (hlv * (D[:, 18] * rhow) / (rhow * D[:, 0] * Cpw)) * dt
+        # if evaporation == 1:
+        #     D[:, 26] = D[:, 26] + (h_conv * D[:, 13] * (Tbulk - D[:, 26])) / (rhow * D[:, 0] * Cpw) * dt - (hlv * (D[:, 18] * rhow) / (rhow * D[:, 0] * Cpw)) * dt
 
-        # export_namespace_to_json("python-13-evaporation-1.json", globals())
-        # TODO insert commented if condition with comments
+        # # export_namespace_to_json("python-13-evaporation-1.json", globals())
+        # # TODO insert commented if condition with comments
 
-        # this filters all the rows with positive entries in the first column
-        D = D[ D[:, 0] > 0, :] # new addition by OA from 17/06/2020, 'may help for evaporation'
+        # # this filters all the rows with positive entries in the first column
+        # D = D[ D[:, 0] > 0, :] # new addition by OA from 17/06/2020, 'may help for evaporation'
 
         # NR: What does the following line mean???
         # %D(:,23)=D(:,23)*0; % remove this section for code to work
 
+
         # ========== Momentum Balance (Newton Second Law) ========== 
-        dvdt = np.maximum((D[:, 22] - D[:, 23]) / (D[:, 0] * rhow), 0)  # acceleration update
-        # move = D[: 19] > 0
-        # dcdt[move] = ((D[move, 22], D[move, 23]) / (D[move, 1] * rhow)
+        D[:, 19], D[:, 4] = balance_momentum(drag_force=D[:, 22], adhesion_force=D[:, 23], 
+                                             droplet_volume=D[:, 0], density_water=rhow, 
+                                             dt=dt, droplet_velocity=D[:, 19], 
+                                             indices_plugflow=D[:, 5] == 7, uin=uin, 
+                                             droplets_zcoord=D[:, 4])
+        # dvdt = np.maximum((D[:, 22] - D[:, 23]) / (D[:, 0] * rhow), 0)  # acceleration update
+        # # move = D[: 19] > 0
+        # # dcdt[move] = ((D[move, 22], D[move, 23]) / (D[move, 1] * rhow)
 
-        D[:, 19] = D[:, 19] + (dvdt * dt)                   # velocity update
-        D[D[:, 19] < 0, 19] = 0                             # ensure no negative velocity
-        # TODO insert commented lines
+        # D[:, 19] = D[:, 19] + (dvdt * dt)                   # velocity update
+        # D[D[:, 19] < 0, 19] = 0                             # ensure no negative velocity
+        # # TODO insert commented lines
 
 
-        D[(D[:, 5] == 7), 19] = uin
-        D[D[:, 19] > uin, 19] = uin
-        D[:, 4] = D[:, 4] + D[:, 19] * dt                     # z position update
+        # D[(D[:, 5] == 7), 19] = uin
+        # D[D[:, 19] > uin, 19] = uin
+        # D[:, 4] = D[:, 4] + D[:, 19] * dt                     # z position update
         
         ## ========== After water injection, update classifications ==========
     
@@ -513,88 +520,88 @@ for repeat in range(repeatmax):
 
         # class 0 - ghost      
         # D[D[:, 5] == 0, 6] == Rpmax
-        
-        # class 1 - emerging
-        mask1 = D[:, 0] > 0 
-        mask2 = D[:, 5] == 0
-        mask = mask1 & mask2
-        D[mask, 5] = 1 # finds all droplets with volume and assigns as amerging (1)
-        # D[D[:,0] > 0 & D[:, 5]== 0, 5] = 1             
+        D, water_cond = update_classification(D, theta_GDL, W, H, L, plug_formation, film_formation)
+        # # class 1 - emerging
+        # mask1 = D[:, 0] > 0 
+        # mask2 = D[:, 5] == 0
+        # mask = mask1 & mask2
+        # D[mask, 5] = 1 # finds all droplets with volume and assigns as amerging (1)
+        # # D[D[:,0] > 0 & D[:, 5]== 0, 5] = 1             
 
-        mask1 = D[:, 5] == 2
-        mask2 = D[:, 24] < theta_GDL
-        mask = mask1 & mask2  
-        D[mask, 5] = 1
-        # D[D[:,5] == 2 & D[:, 24] < theta_GDL, 5] = 1
-        # D[D[:,5] == 1, 6] = Rpmax
+        # mask1 = D[:, 5] == 2
+        # mask2 = D[:, 24] < theta_GDL
+        # mask = mask1 & mask2  
+        # D[mask, 5] = 1
+        # # D[D[:,5] == 2 & D[:, 24] < theta_GDL, 5] = 1
+        # # D[D[:,5] == 1, 6] = Rpmax
 
-        # class 2 - isolated
-        mask1 = D[:, 5] == 1
-        mask2 = D[:, 24] > theta_GDL
-        mask = mask1 & mask2
-        D[mask, 6] = 2       # finds all emerging droplets and assigns isolated if constant angle regime (2)
+        # # class 2 - isolated
+        # mask1 = D[:, 5] == 1
+        # mask2 = D[:, 24] > theta_GDL
+        # mask = mask1 & mask2
+        # D[mask, 6] = 2       # finds all emerging droplets and assigns isolated if constant angle regime (2)
 
-        # clas 3 - side wall (west)
-        mask1 = D[:, 5] < 3
-        mask2 = (D[:, 2] - D[:, 6]) < 0
-        r3find_minus = mask1 & mask2
-        #r3find_minus = np.where((D[:, 5] < 3) & ((D[:, 2] - D[:, 6]) < 0))[0] # finds droplets in class less than 3 and that have a radius that touches the left wall
-        D[r3find_minus, 5] = 3                   # assign classification 3
-        D[r3find_minus, 2] = 0                   # x position is left wall
-        D[r3find_minus, 3] = 0                   # y position is zero
+        # # clas 3 - side wall (west)
+        # mask1 = D[:, 5] < 3
+        # mask2 = (D[:, 2] - D[:, 6]) < 0
+        # r3find_minus = mask1 & mask2
+        # #r3find_minus = np.where((D[:, 5] < 3) & ((D[:, 2] - D[:, 6]) < 0))[0] # finds droplets in class less than 3 and that have a radius that touches the left wall
+        # D[r3find_minus, 5] = 3                   # assign classification 3
+        # D[r3find_minus, 2] = 0                   # x position is left wall
+        # D[r3find_minus, 3] = 0                   # y position is zero
 
-        # class 3 - side wall (east)
-        mask1 = D[:, 5] < 3
-        mask2 = (D[:, 2] + D[:, 6]) > W
-        r3find_plus = mask1 & mask2
-        #r3find_plus = np.where(D[:, 5] < 3 & (D[:, 2] + D[:, 6]) > W)   # finds droplets in class less than 3 and that have a radius that touches the right wall
-        D[r3find_plus, 5] = 3                   # assign classfification 3
-        D[r3find_plus, 2] = W                   # x position is left wall
-        D[r3find_plus, 3] = 0                   # y position is zero
-
-
-        # class 4 - corner droplet (north)
-        mask1 = D[:, 5] < 4
-        mask2 = D[:, 9] > H
-        r4find = mask1 & mask2
-        # r4find = np.where( D[:, 5] < 4 & D[:, 9] > H) # find droplets class less than 4 and also greater than the height of channel
-        D[r4find, 5] = 4
-        D[r4find, 3] = H
-        D[r4find, 1] = 0
-
-        # class 5 - truncated capillary bridge
-        mask1 = D[:, 5] < 5
-        mask2 = D[:, 11] > W
-        r5find = mask1 & mask2
-        # r5find = np.where( D[:, 5] < 5 & D[:, 11] > W) # find droplets class less than 5 and where Lc (length across width) is greater than the channel width
-        D[r5find, 5] = 5
+        # # class 3 - side wall (east)
+        # mask1 = D[:, 5] < 3
+        # mask2 = (D[:, 2] + D[:, 6]) > W
+        # r3find_plus = mask1 & mask2
+        # #r3find_plus = np.where(D[:, 5] < 3 & (D[:, 2] + D[:, 6]) > W)   # finds droplets in class less than 3 and that have a radius that touches the right wall
+        # D[r3find_plus, 5] = 3                   # assign classfification 3
+        # D[r3find_plus, 2] = W                   # x position is left wall
+        # D[r3find_plus, 3] = 0                   # y position is zero
 
 
-        if film_formation == 1:
-            mask1 = D[:, 5] == 5
-            mask2 = D[:, 9] > D[:, 25]
-            r6find = mask1 & mask2
-            # r6find = np.where(D[:,5] == 5 & D[:, 9] > D[:, 25])
-            D[r6find, 5] = 6
+        # # class 4 - corner droplet (north)
+        # mask1 = D[:, 5] < 4
+        # mask2 = D[:, 9] > H
+        # r4find = mask1 & mask2
+        # # r4find = np.where( D[:, 5] < 4 & D[:, 9] > H) # find droplets class less than 4 and also greater than the height of channel
+        # D[r4find, 5] = 4
+        # D[r4find, 3] = H
+        # D[r4find, 1] = 0
 
-        if plug_formation == 1:
-            # class 6 plug flow
-            mask1 = D[:, 5] == 6
-            mask2 = D[:, 9] > 0.99 * H
-            r7find = mask1 & mask2
-            # r7find = np.where(D[:, 5] == 6 & D[:, 9] > (0.99 * H))
-            D[r7find, 5] = 7
-            mask1 = D[:, 5] == 7
-            mask2 = D[:, 9] < H
-            r5find2 = mask1 & mask2
-            # r5find2 = np.where(D[:,5] == 7 & D[:, 9] < H)
-            D[r5find2, 5] = 5
+        # # class 5 - truncated capillary bridge
+        # mask1 = D[:, 5] < 5
+        # mask2 = D[:, 11] > W
+        # r5find = mask1 & mask2
+        # # r5find = np.where( D[:, 5] < 5 & D[:, 11] > W) # find droplets class less than 5 and where Lc (length across width) is greater than the channel width
+        # D[r5find, 5] = 5
 
-        water_removed = np.where(D[:, 4] - D[:, 12] > L)
-        water_cond = np.sum(D[water_removed], 0) # new addition, track water removed
-        newmatrix = np.where(D[:, 4] - D[:, 12] < L)
-        D = D[newmatrix, :]
-        D = D[0, :, :] # Adjust the shape, why does it happen? -> Because np.where returns a tuple of arrays
+
+        # if film_formation == 1:
+        #     mask1 = D[:, 5] == 5
+        #     mask2 = D[:, 9] > D[:, 25]
+        #     r6find = mask1 & mask2
+        #     # r6find = np.where(D[:,5] == 5 & D[:, 9] > D[:, 25])
+        #     D[r6find, 5] = 6
+
+        # if plug_formation == 1:
+        #     # class 6 plug flow
+        #     mask1 = D[:, 5] == 6
+        #     mask2 = D[:, 9] > 0.99 * H
+        #     r7find = mask1 & mask2
+        #     # r7find = np.where(D[:, 5] == 6 & D[:, 9] > (0.99 * H))
+        #     D[r7find, 5] = 7
+        #     mask1 = D[:, 5] == 7
+        #     mask2 = D[:, 9] < H
+        #     r5find2 = mask1 & mask2
+        #     # r5find2 = np.where(D[:,5] == 7 & D[:, 9] < H)
+        #     D[r5find2, 5] = 5
+
+        # water_removed = np.where(D[:, 4] - D[:, 12] > L)
+        # water_cond = np.sum(D[water_removed], 0) # new addition, track water removed
+        # newmatrix = np.where(D[:, 4] - D[:, 12] < L)
+        # D = D[newmatrix, :]
+        # D = D[0, :, :] # Adjust the shape, why does it happen? -> Because np.where returns a tuple of arrays
 
         # timing in matlab
         # timetest[ic, 1] = toc
@@ -608,126 +615,128 @@ for repeat in range(repeatmax):
 
             if timer_tic_coal == 1:
                 if D.shape[0] > 1:
+                    d1, d2 = mark_coalescence_pairs(D.shape[0], D)
                     
-                    # each droplet tracks all other droplets, build upper triangular matrix, not to self duplicate connection
-                    G = np.ones((D.shape[0], D.shape[0]))
+                    # # each droplet tracks all other droplets, build upper triangular matrix, not to self duplicate connection
+                    # G = np.ones((D.shape[0], D.shape[0]))
 
-                    # remove self-connection from upper triangular matrix and make sparse matrix
-                    K = triu(G, k=1)  # k=1 removes the diagonal (self-connections)
+                    # # remove self-connection from upper triangular matrix and make sparse matrix
+                    # K = triu(G, k=1)  # k=1 removes the diagonal (self-connections)
 
-                    # Convert the upper triangular sparse matrix to coordinate format (coo_matrix)
-                    K_sparse = coo_matrix(K)
+                    # # Convert the upper triangular sparse matrix to coordinate format (coo_matrix)
+                    # K_sparse = coo_matrix(K)
 
-                    # Access the row (i) and column (j) indices of the non-zero elements in the sparse matrix
-                    # Matlab has column major ordering, thus we have to adjust the indices according to it,
-                    # otherwise the connectivity matrix becomes different
-                    i, j = K_sparse.row, K_sparse.col
-                    # Sort indices in column-major order (Matlab-like order)
-                    sorted_indices = np.lexsort((i, j))  # Sort by column first, then row
+                    # # Access the row (i) and column (j) indices of the non-zero elements in the sparse matrix
+                    # # Matlab has column major ordering, thus we have to adjust the indices according to it,
+                    # # otherwise the connectivity matrix becomes different
+                    # i, j = K_sparse.row, K_sparse.col
+                    # # Sort indices in column-major order (Matlab-like order)
+                    # sorted_indices = np.lexsort((i, j))  # Sort by column first, then row
 
-                    # Extract row indices in Matlab's find order
-                    row_indices = i[sorted_indices]
-                    col_indices = j[sorted_indices]
-                    # Create connectivity matrix
-                    ij = np.vstack((row_indices, col_indices)).T
+                    # # Extract row indices in Matlab's find order
+                    # row_indices = i[sorted_indices]
+                    # col_indices = j[sorted_indices]
+                    # # Create connectivity matrix
+                    # ij = np.vstack((row_indices, col_indices)).T
 
-                    # Generate an array of indices for all potential connections
-                    k = np.arange(ij.shape[0])
+                    # # Generate an array of indices for all potential connections
+                    # k = np.arange(ij.shape[0])
 
-                    # The next step would be to determine the distance between centers of all droplets, depending on what your `D` array represents.
+                    # # The next step would be to determine the distance between centers of all droplets, depending on what your `D` array represents.
 
-                    s = np.sqrt((D[ij[k,0], 2] - D[ij[k,1], 2])**2 + (D[ij[k,0], 3] - D[ij[k,1], 3])**2 + (D[ij[k,0], 4] - D[ij[k,1], 4])**2)
-                    # determine sum of radii
-                    DR = D[ij[k,0], 6] + D[ij[k,1], 6]
-                    # special case for film flow because R is very large
-                    mask = (D[ij[k,0], 5] == 6) & (D[ij[k,0], 6] == 6)
-                    film_index = np.where(mask) # Why is here a double logical?
-                    DR[film_index] = (D[ij[film_index, 0], 12] / 2) + (D[ij[film_index, 1], 12]/2)
+                    # s = np.sqrt((D[ij[k,0], 2] - D[ij[k,1], 2])**2 + (D[ij[k,0], 3] - D[ij[k,1], 3])**2 + (D[ij[k,0], 4] - D[ij[k,1], 4])**2)
+                    # # determine sum of radii
+                    # DR = D[ij[k,0], 6] + D[ij[k,1], 6]
+                    # # special case for film flow because R is very large
+                    # mask = (D[ij[k,0], 5] == 6) & (D[ij[k,0], 6] == 6)
+                    # film_index = np.where(mask) # Why is here a double logical?
+                    # DR[film_index] = (D[ij[film_index, 0], 12] / 2) + (D[ij[film_index, 1], 12]/2)
 
-                    # mark pair for coalescence
-                    coal = np.argwhere(DR > s)      # find row coordination for coalescing pair
-                    d1 = ij[coal[:, 0], 0]                # colescing pair d1
-                    d2 = ij[coal[:, 0], 1]                # coaelescing pair d2
-                    ik = 0
+                    # # mark pair for coalescence
+                    # coal = np.argwhere(DR > s)      # find row coordination for coalescing pair
+                    # d1 = ij[coal[:, 0], 0]                # colescing pair d1
+                    # d2 = ij[coal[:, 0], 1]                # coaelescing pair d2
+                    # ik = 0
 
                     # for all colliding droplets
 
-                    Dn = np.zeros((d1.shape[0], D.shape[1]))  # Preallocate Dn matrix
+                    D = collide_droplets(D, d1, d2, water_density=rhow, poresize=poresize, H=H)
+                    # Dn = np.zeros((d1.shape[0], D.shape[1]))  # Preallocate Dn matrix
 
-                    for ik in range(d1.shape[0]):
-                        # Find the largest droplet between d1 and d2
-                        # try:
-                        max_index = np.argmax([D[d1[ik], 0], D[d2[ik], 0]]) - 1
-                        # except Exception as e:
-                            # print(e)
+                    # for ik in range(d1.shape[0]):
+                    #     # Find the largest droplet between d1 and d2
+                    #     # try:
+                    #     max_index = np.argmax([D[d1[ik], 0], D[d2[ik], 0]]) - 1
+                    #     # except Exception as e:
+                    #         # print(e)
 
-                        # Create dvolumes matrix
-                        dvolumes = np.array([
-                            [D[d1[ik], 2], D[d2[ik], 2]],
-                            [D[d1[ik], 3], D[d2[ik], 3]],
-                            [D[d1[ik], 4], D[d2[ik], 4]]
-                        ])
+                    #     # Create dvolumes matrix
+                    #     dvolumes = np.array([
+                    #         [D[d1[ik], 2], D[d2[ik], 2]],
+                    #         [D[d1[ik], 3], D[d2[ik], 3]],
+                    #         [D[d1[ik], 4], D[d2[ik], 4]]
+                    #     ])
 
-                        # Initialize new droplet as a copy of the first droplet
-                        Dn[ik, :] = np.copy(D[d1[ik], :])
+                    #     # Initialize new droplet as a copy of the first droplet
+                    #     Dn[ik, :] = np.copy(D[d1[ik], :])
 
-                        # Volume balance
-                        Dn[ik, 0] = D[d1[ik], 0] + D[d2[ik], 0]
+                    #     # Volume balance
+                    #     Dn[ik, 0] = D[d1[ik], 0] + D[d2[ik], 0]
 
-                        # x, y, z position calculations
-                        Dn[ik, 2] = (D[d1[ik], 0] * rhow * D[d1[ik], 2] + D[d2[ik], 0] * rhow * D[d2[ik], 2]) / (Dn[ik, 0] * rhow)
-                        Dn[ik, 3] = (D[d1[ik], 0] * rhow * D[d1[ik], 3] + D[d2[ik], 0] * rhow * D[d2[ik], 3]) / (Dn[ik, 0] * rhow)
-                        Dn[ik, 4] = (D[d1[ik], 0] * rhow * D[d1[ik], 4] + D[d2[ik], 0] * rhow * D[d2[ik], 4]) / (Dn[ik, 0] * rhow)
+                    #     # x, y, z position calculations
+                    #     Dn[ik, 2] = (D[d1[ik], 0] * rhow * D[d1[ik], 2] + D[d2[ik], 0] * rhow * D[d2[ik], 2]) / (Dn[ik, 0] * rhow)
+                    #     Dn[ik, 3] = (D[d1[ik], 0] * rhow * D[d1[ik], 3] + D[d2[ik], 0] * rhow * D[d2[ik], 3]) / (Dn[ik, 0] * rhow)
+                    #     Dn[ik, 4] = (D[d1[ik], 0] * rhow * D[d1[ik], 4] + D[d2[ik], 0] * rhow * D[d2[ik], 4]) / (Dn[ik, 0] * rhow)
 
-                        # Maximum values for specific columns
-                        Dn[ik, 5] = max(D[d1[ik], 5], D[d2[ik], 5])  # Classification
-                        Dn[ik, 6] = max(D[d1[ik], 6], D[d2[ik], 6])
-                        Dn[ik, 7] = max(D[d1[ik], 7], D[d2[ik], 7])
-                        # Dn[ik, 8] = max(D[d1[ik], 8], D[d2[ik], 8])  # Changed 16/06/2020
-                        Dn[ik, 8] = np.max(poresize)
+                    #     # Maximum values for specific columns
+                    #     Dn[ik, 5] = max(D[d1[ik], 5], D[d2[ik], 5])  # Classification
+                    #     Dn[ik, 6] = max(D[d1[ik], 6], D[d2[ik], 6])
+                    #     Dn[ik, 7] = max(D[d1[ik], 7], D[d2[ik], 7])
+                    #     # Dn[ik, 8] = max(D[d1[ik], 8], D[d2[ik], 8])  # Changed 16/06/2020
+                    #     Dn[ik, 8] = np.max(poresize)
                         
-                        # Column 19 (matlab 20) balance (similar to x, y, z position)
-                        Dn[ik, 19] = (D[d1[ik], 0] * rhow * D[d1[ik], 19] + D[d2[ik], 0] * rhow * D[d2[ik], 19]) / (Dn[ik, 0] * rhow)
+                    #     # Column 19 (matlab 20) balance (similar to x, y, z position)
+                    #     Dn[ik, 19] = (D[d1[ik], 0] * rhow * D[d1[ik], 19] + D[d2[ik], 0] * rhow * D[d2[ik], 19]) / (Dn[ik, 0] * rhow)
                         
-                        # Set height
-                        Dn[ik, 10] = H / 2
+                    #     # Set height
+                    #     Dn[ik, 10] = H / 2
                         
-                        # Maximum value for column 27
-                        Dn[ik, 26] = max(D[d1[ik], 26], D[d2[ik], 26])
+                    #     # Maximum value for column 27
+                    #     Dn[ik, 26] = max(D[d1[ik], 26], D[d2[ik], 26])
 
-                        # Kill connecting droplets and merge the new droplet
-                        D[d1[ik], :] = np.zeros(D.shape[1])  # Droplet 1 = 0
-                        D[d2[ik], :] = np.zeros(D.shape[1])  # Droplet 2 = 0
+                    #     # Kill connecting droplets and merge the new droplet
+                    #     D[d1[ik], :] = np.zeros(D.shape[1])  # Droplet 1 = 0
+                    #     D[d2[ik], :] = np.zeros(D.shape[1])  # Droplet 2 = 0
 
-                        # Replace any NaN values with 0
-                        D[np.isnan(D)] = 0
-                        # D =D[np.any(D != 0, axis=1), :]
+                    #     # Replace any NaN values with 0
+                    #     D[np.isnan(D)] = 0
+                    #     # D =D[np.any(D != 0, axis=1), :]
 
-                        # Append the new droplet to D
-                        D = np.vstack([D, Dn[ik, :]])
+                    #     # Append the new droplet to D
+                    #     D = np.vstack([D, Dn[ik, :]])
 
-                    # D now contains the updated droplet data
+                    # # D now contains the updated droplet data
 
-                    # if np.min(ik.shape) == 0:
-                    #     if ik == 0:
-                    if "Dn" in locals():
-                        del Dn
-                    if "dvolumes" in locals():
-                        del dvolumes
-                    if "coal" in locals():
-                        del coal
-                    if "d1" in locals() and "d2" in locals():
-                        del d1, d2
-                    if "s" in locals() and "G" in locals() and "K" in locals() and "ij" in locals() and "k" in locals():
-                        del s, G, K, ij, k
-                    # An der nachfolgenden Zeile vermute ich einen Bug
-                    mask = np.all([D[:,2] == 0.0, D[:,3] == 0.0, D[:,4] == 0.0], axis = 0)
-                    D[mask, :] = 0.0
-                    np.nan_to_num(D, copy=False)
-                    mask = np.any(D, axis = 1)
-                    D = D[mask, :]
-                    # D = D[D[:,1] != 0, :]
-                    timer_tic_coal = -1
+                    # # if np.min(ik.shape) == 0:
+                    # #     if ik == 0:
+                    # if "Dn" in locals():
+                    #     del Dn
+                    # if "dvolumes" in locals():
+                    #     del dvolumes
+                    # if "coal" in locals():
+                    #     del coal
+                    # if "d1" in locals() and "d2" in locals():
+                    #     del d1, d2
+                    # if "s" in locals() and "G" in locals() and "K" in locals() and "ij" in locals() and "k" in locals():
+                    #     del s, G, K, ij, k
+                    # # An der nachfolgenden Zeile vermute ich einen Bug
+                    # mask = np.all([D[:,2] == 0.0, D[:,3] == 0.0, D[:,4] == 0.0], axis = 0)
+                    # D[mask, :] = 0.0
+                    # np.nan_to_num(D, copy=False)
+                    # mask = np.any(D, axis = 1)
+                    # D = D[mask, :]
+                    # # D = D[D[:,1] != 0, :]
+                    # timer_tic_coal = -1
             # emergence algorithm
 
             #timetest(ic,2)= toc
@@ -1756,7 +1765,7 @@ for repeat in range(repeatmax):
             z_positions[0:last_index, tt] = D[:, 4]
             unique, counts = np.unique(D[:, 5], return_counts = True)
             topologies.append(dict(zip(unique, counts)))
-            save_data_to_hdf5(vars(), dict(), f"Modification-03/iteration-{tt}")
+            save_data_to_hdf5(vars(), dict(), f"Modification-11/iteration-{tt}")
             print("Loop done")
             
             # end of the time loop for simulation with for i in tt...

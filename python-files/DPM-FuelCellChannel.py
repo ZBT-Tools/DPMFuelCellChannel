@@ -5,7 +5,7 @@ import matplotlib.pyplot as plt
 import csv
 from store_hdf5 import save_data_to_hdf5
 
-from util import calc_timestep, perform_transport, update_water_flow_rate, inject_volume, balance_momentum, update_classification, collide_droplets, mark_coalescence_pairs
+from util import calc_timestep, perform_transport, update_water_flow_rate, inject_volume, balance_momentum, update_classification, collide_droplets, mark_coalescence_pairs, emerge_droplets, split_droplets
 
 # Model initialisation
 ## Model Visualisation and Saving Settings
@@ -742,79 +742,87 @@ for repeat in range(repeatmax):
             #timetest(ic,2)= toc
             #ic
             # export_namespace_to_json("python-07a-L694.json", globals())
-            i_e = 0  # Initialize emergence index
+            timer_tic_coal = -1
+            # i_e = 0  # Initialize emergence index
 
-            # Loop through all points in zp
-            for i_p in range(zp.shape[0]):
-                # Calculate the distance between the current point and all droplets
-                s2 = np.sqrt((xp[i_p] - D[:, 2])**2 + (yp[i_p] - D[:, 3])**2 + (zp[i_p] - D[:, 4])**2)
-                dr2 = D[:, 6] + poresize[i_p]
+            # # Loop through all points in zp
+            # for i_p in range(zp.shape[0]):
+            #     # Calculate the distance between the current point and all droplets
+            #     s2 = np.sqrt((xp[i_p] - D[:, 2])**2 + (yp[i_p] - D[:, 3])**2 + (zp[i_p] - D[:, 4])**2)
+            #     dr2 = D[:, 6] + poresize[i_p]
                 
-                # Set distances to 0 based on conditions
-                s2[D[:, 5] == 1] = 0  # D(:,6)==1 in MATLAB becomes D[:,5]==1 in NumPy (0-indexing)
-                s2[D[:, 5] == 0] = 0  # D(:,6)==0 in MATLAB becomes D[:,5]==0 in NumPy
+            #     # Set distances to 0 based on conditions
+            #     s2[D[:, 5] == 1] = 0  # D(:,6)==1 in MATLAB becomes D[:,5]==1 in NumPy (0-indexing)
+            #     s2[D[:, 5] == 0] = 0  # D(:,6)==0 in MATLAB becomes D[:,5]==0 in NumPy
 
-                # Check which pores are covered
-                pore_cover = s2 < dr2
+            #     # Check which pores are covered
+            #     pore_cover = s2 < dr2
                 
-                # If no droplets are covering the pore, add the droplet to D_emerge
-                if np.sum(pore_cover) < 1:
-                    if i_e == 0:
-                        D_emerge = np.zeros_like(Dorig)  # Initialize D_emerge if not initialized
-                    i_e += 1
-                    D_emerge = np.vstack([D_emerge, Dorig[i_p, :]])
-                    # remove the zero rows
-                    D_emerge = D_emerge[~np.all(D_emerge == 0, axis=1), : ]
-            # Append D_emerge to D if any droplets emerged
-            if i_e > 0:
-                D = np.vstack([D, D_emerge])
+            #     # If no droplets are covering the pore, add the droplet to D_emerge
+            #     if np.sum(pore_cover) < 1:
+            #         if i_e == 0:
+            #             D_emerge = np.zeros_like(Dorig)  # Initialize D_emerge if not initialized
+            #         i_e += 1
+            #         D_emerge = np.vstack([D_emerge, Dorig[i_p, :]])
+            #         # remove the zero rows
+            #         D_emerge = D_emerge[~np.all(D_emerge == 0, axis=1), : ]
+            # # Append D_emerge to D if any droplets emerged
+            # if i_e > 0:
+            #     D = np.vstack([D, D_emerge])
 
-            # Check for divergence by comparing with maxdroplets
-            if D.shape[0] > maxdroplets:
-                print('Model has diverged, lower time step')
-                break
+            # # Check for divergence by comparing with maxdroplets
+            # if D.shape[0] > maxdroplets:
+            #     print('Model has diverged, lower time step')
+            #     break
             
-            # Replace NaNs with 0
-            D = np.nan_to_num(D)
-            # TODO why is D an 3 dimensional Array now with only one entry in the first dimension? Fixed already
-            #D = D[0, :, :]
+            # # Replace NaNs with 0
+            # D = np.nan_to_num(D)
+            # # TODO why is D an 3 dimensional Array now with only one entry in the first dimension? Fixed already
+            # #D = D[0, :, :]
 
-            # Remove rows where all elements are zero
-            # D = D[~np.all(D == 0, axis=1)]
+            # # Remove rows where all elements are zero
+            # # D = D[~np.all(D == 0, axis=1)]
             
-            mask = np.any(D != 0, axis = 1)
-            D = D[mask, :]
+            # mask = np.any(D != 0, axis = 1)
+            # D = D[mask, :]
 
-            # Record the time for this step
-            # timetest[ic, 2] = time.time() - start_time
+            # # Record the time for this step
+            # # timetest[ic, 2] = time.time() - start_time
 
-            # Apply temperature phase change correction for droplets with temperature < 273
-            D[D[:, 26] < 273, 26] = Dorig[0, 26]  # MATLAB indexing is adjusted for 0-based indexing in NumPy
+            # # Apply temperature phase change correction for droplets with temperature < 273
+            # D[D[:, 26] < 273, 26] = Dorig[0, 26]  # MATLAB indexing is adjusted for 0-based indexing in NumPy
 
-            # Clear intermediate variables
-            if "D_emerge" in globals():
-                del D_emerge
-            del pore_cover, dr2, s2
+            # # Clear intermediate variables
+            # if "D_emerge" in globals():
+            #     del D_emerge
+            # del pore_cover, dr2, s2
+
+            D = emerge_droplets(droplets=D, pores_zcoord=zp, pores_xcoord=xp,
+                                pores_ycoord=yp, poresize=poresize,
+                                original_droplets=Dorig, maxdroplets=maxdroplets)
             
             # create Droplet Classes
-            D0 = np.where(D[:, 5] == 0)[0]         # Find all droplets that use equation 0
+            # D0 = np.where(D[:, 5] == 0)[0]         # Find all droplets that use equation 0
+            # TODO: Fix this issue, that D1 is needed later
             D1 = np.where(D[:, 5] == 1)[0]         # Find all droplets that use stage 1
-            D2 = np.where(D[:, 5] == 2)[0]         # Find all droplets that use stage 2
-            D3 = np.where(D[:, 5] == 3)[0]         # Find all droplets that use stage 3
-            D4 = np.where(D[:, 5] == 4)[0]         # Find all droplets that use stage 4
-            D5 = np.where(D[:, 5] == 5)[0]         # Find all droplets that use stage 5
-            D6 = np.where(D[:, 5] == 6)[0]         # Find all droplets that use stage 6
-            D7 = np.where(D[:, 5] == 7)[0]         # Find all droplets that use stage 7
+            # D2 = np.where(D[:, 5] == 2)[0]         # Find all droplets that use stage 2
+            # D3 = np.where(D[:, 5] == 3)[0]         # Find all droplets that use stage 3
+            # D4 = np.where(D[:, 5] == 4)[0]         # Find all droplets that use stage 4
+            # D5 = np.where(D[:, 5] == 5)[0]         # Find all droplets that use stage 5
+            # D6 = np.where(D[:, 5] == 6)[0]         # Find all droplets that use stage 6
+            # D7 = np.where(D[:, 5] == 7)[0]         # Find all droplets that use stage 7
 
-            # Separate Droplets based on class
-            F0 = np.copy(D[D0])
-            F1 = np.copy(D[D1])
-            F2 = np.copy(D[D2])
-            F3 = np.copy(D[D3])
-            F4 = np.copy(D[D4])
-            F5 = np.copy(D[D5])
-            F6 = np.copy(D[D6])
-            F7 = np.copy(D[D7])
+            # # Separate Droplets based on class
+            # F0 = np.copy(D[D0])
+            # F1 = np.copy(D[D1])
+            # F2 = np.copy(D[D2])
+            # F3 = np.copy(D[D3])
+            # F4 = np.copy(D[D4])
+            # F5 = np.copy(D[D5])
+            # F6 = np.copy(D[D6])
+            # F7 = np.copy(D[D7])
+
+            F0, F1, F2, F3, F4, F5, F6, F7 = split_droplets(D)
 
             ## Update Droplet Geometric Parameters
             # F[:, 16] = np.pi * Rpmax**2       # Surface Area GDL coverage
@@ -1765,7 +1773,7 @@ for repeat in range(repeatmax):
             z_positions[0:last_index, tt] = D[:, 4]
             unique, counts = np.unique(D[:, 5], return_counts = True)
             topologies.append(dict(zip(unique, counts)))
-            save_data_to_hdf5(vars(), dict(), f"Modification-11/iteration-{tt}")
+            save_data_to_hdf5(vars(), dict(), f"Modification-03/iteration-{tt}")
             print("Loop done")
             
             # end of the time loop for simulation with for i in tt...

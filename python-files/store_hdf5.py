@@ -66,7 +66,7 @@ def compare_data(a: Any, b: Any, aname: str, bname: str, float_tol: float = 1e-1
         
         # shape mismatch
         if a.shape != b.shape:
-            logging.warning(f"Shape mismatch: {a.shape} vs {b.shape}")
+            logging.warning(f"Shape mismatch of {aname} and {bname}: {a.shape} vs {b.shape}")
             return False
 
         # comparison of floating point arrays

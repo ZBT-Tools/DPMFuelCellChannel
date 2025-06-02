@@ -1,10 +1,10 @@
 from store_hdf5 import compare_hdf5_groups, compare_data
 
 iterations2check = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 99]
-# iterations2check = range(40, 51)
+#iterations2check = range(0, 99)
 # iterations2check = [0]
 base_group = "Base"
-modified_group = "Modification-16"
+modified_group = "Modification-04"
 file = "data.h5"
 not_used_variables = {"adapt_t",
                       "uaprox",
@@ -37,10 +37,16 @@ not_used_variables = {"adapt_t",
                       "RegimeVolume", "E_data", "avregime_i", "S", "RegimeSaturation", "Time", "zdrop",
                        "nseg", "is_idx", "Lp", "zdrop_max", "walter_cell_volume", "Ap", "plottimer", "Vp", "Water", "segment",
                     "av_vol_frac_i", "Z", "Regime_vol", "Spk", "av_vol_frac", "RegimeSatSave", "permsave", "Dseg", "segment_start", "vol_fraction", 
-                     "segment_end", "regime_cell_volume", "DZ", "overlap", "NZ", "regime", "segmentRegime", "zdrop_min", "avregime_new", "Lpk", "water_cell_volume" }
+                     "segment_end", "regime_cell_volume", "DZ", "overlap", "NZ", "regime", "segmentRegime", "zdrop_min", "avregime_new", "Lpk", "water_cell_volume",
+                      "visualiseDropletCounter" }
+
+renamed_variables = {"L" : "channel_length", 
+                     "H" : "channel_height",
+                     "W" : "channel_width"
+                     }
 
 for iter in iterations2check:
     group_baseline = base_group + f"/iteration-{iter}"
     group_modifications = modified_group + f"/iteration-{iter}"
     print((10 * "+") + f" Check iteration {iter} " + (10 * "+"))
-    compare_hdf5_groups(file, group_baseline, group_modifications, compare_data, dict(), not_used_variables)
+    compare_hdf5_groups(file, group_baseline, group_modifications, compare_data, renamed_variables , not_used_variables)

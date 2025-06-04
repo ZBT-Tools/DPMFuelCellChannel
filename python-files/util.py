@@ -42,44 +42,27 @@ def calc_timestep(courant, droplet_velocity, dtorig, dz, uin, drag_forces, adhes
 def perform_transport(Cw, Co2, V_air, dt, u_a, Dh2o, dz, Do2, W, H, current_density, T, Tin, Cwin, Oin, Ps, Cz, V_air_in, P):
     # This is in the standard set up not used
             # transport of water vapour explicit
-            Cwn = Cw
-            Tn = T
+            Cwn = np.copy(Cw)
             Co2n = np.copy(Co2)
-            V_airn = V_air # unnecessary variable, can be deleted
             i = np.arange(start=1, stop=Cz.size-1, step=1)
             # Cw[:, i] = Cwn[:, i] + dt * ((u_a[:, i-1] * Cwn[:, i-1] - u_a[:, i] * Cwn[:, i]) / dz) + dt * (Dh2o[:,i] * ((Cwn[:, i-1] - 2*Cwn[:, i] + Cwn[:, i+1]) / dz**2))
             Cw[i] = Cwn[i] + dt * ((u_a[i-1] * Cwn[i-1] - u_a[i] * Cwn[i]) / dz) + dt * (Dh2o[i] * ((Cwn[i-1] - 2*Cwn[i] + Cwn[i+1]) / dz**2))
 
-            # Transport of temperature
-            # TODO
-
             # Transport of Oxygen
-            # Co2[:,i] = Co2n[:, i] + dt * ((u_a[:, i-1] * Co2n[:, i-1] - u_a[:, i] * Co2n[:, i] / dz) + dt * (Do2 * (Co2n[:, i-1] - 2 * Co2n[:, i] + Co2n[:, i+1] / dz**2))) - dt * (((current_density * W * dz) / (4 * 96487)) / (H * W *dz))
             Co2[i] = Co2n[i] + dt * ((u_a[i-1] * Co2n[i-1] - u_a[i] * Co2n[i]) / dz) + dt * (Do2 * (Co2n[i-1] - 2 * Co2n[i] + Co2n[i+1]) / dz**2) - dt * (((current_density * W * dz) / (4 * 96487)) / (H * W *dz))
-
-            # Droplet temperatuer update D[:, 27] = Td
 
             # Boundary condition update
             T[0] = Tin
-            # T[:,0] = Tn[:,0] + dt * ((uin * Tin - u_a[:,0] * Tn[:,0]) / dz) - alphag[:,0] * ((Tin - 2*Tn[:,0] + Tn[:, 1]) / dz**2) * dt
-            # T[:,-1] = Tn[:, -1] + dt * ((u_a[:, -2] * Tn[:, -2] - u_a[:, -1] * Tn[:, -1]) / dz) - alphag[:, -1] * (( Tn[:, -2] - 2 * Tn[:, -1] + Tn[:, -1]) / dz**2) * dt
             T[-1] = T[-2]
 
             # water vapour
             Cw[0] = Cwin
-            # TODO Insert intended out commented lines which do not make any sense
-
             Cw[ -1] = Cwn[-2]
-            # Cw[:, -1] = Cwn[:, -1] + dt * ((u_a[:, -2] * Cwn[:, -2] - u_a[:, -1] * Cwn[:, -1] / dz) - dt * (Dh2o[:, -1] * ((Cwn[:, -2] - 2* Cwn[:, -1] + Cwn[:, -1]) / dz**2)) 
-
-            # oxygen concentration
-            # Co2n[:, 0] + dt * ((uin * oin - u_a[:, 0] * Co2n[:,0] / dz) - dt *(Do2 * ((Oin -2 * Co2n[:,0] + Co2n[:, 1]) / dz**2) - dt * (((current_density * W * dz) / (4 * 96487) / (H * W *dz)) # missing brackets
-            Co2[0] = Oin
-            # Co2[:, 0] = Co2n[:, 0] + 2 dt * ((uin * Oin - u_a[:, 0] * Co2n[:, 0]) / dz) - dt * Do2 * (( Oin - 2 * Co2n[:, 0] + Co2n[:, 1]) / dz**2) - dt * (((current_density * W * dz) / (4 * 96487)) / (H * W * dz))
             
+            # oxygen concentration
+            Co2[0] = Oin            
             Co2[-1] = Co2n[-2]
-            # Co2[:, -1] = Co2n[:, -1] + dt * ((u_a[:, -2] * Co2n[:, -2] - u_a[:, -1] * Co2n[:, -1] / dz) - dt * Do2 * ((Co2n[:, -2] - 2 * Co2n[:, -1] + Co2n[:, -1]) / dz**2) - dt * (((current_density * W * dz) / (4 * 96487)) / (H * W *dz)
-
+            
             # volume balance
             i = np.arange(1, Cz.size-1, step=1)
             V_air[0] = V_air[0] + V_air_in - V_air[1] - dt * (((current_density * W * dz) / (4 * 96387)) * (8.314 * T[0] / P[0]))

@@ -8,6 +8,7 @@ from store_hdf5 import save_data_to_hdf5
 
 # from util import calc_timestep, perform_transport, update_water_flow_rate, inject_volume, balance_momentum, update_classification, collide_droplets, mark_coalescence_pairs, emerge_droplets, split_droplets, update_emerging_droplets, update_F2, update_F3, update_F4, update_F5, update_F6
 from util import *
+from time_functions import calc_time_step as calc_timestep
 
 # Model initialisation
 ## Model Visualisation and Saving Settings
@@ -333,7 +334,7 @@ for repeat in range(repeatmax):
     Channel_Volume = channel_height * channel_width * channel_length                   # Channel Volume (m3) TODO: Check if unit is correct
     endtime = 3 * (Channel_Volume / volume_flow_water) # Simulation will stop at this time (now 3 time longer to be able to get better time average)
     # endtime = 100                             # alterantively, set endtime
-    t = 0                                       # initial time
+    t = 0.0                                       # initial time
     time_value =0                               # time coutner
     nwrite = 2                                  # change number to change write interval
     write_precision = 1 * 10**(-nwrite)
@@ -348,7 +349,7 @@ for repeat in range(repeatmax):
         # Initialise simulation with droplets already present
         
         dt = calc_timestep(courant=courant, droplet_velocity=D[:, 19], dtorig=dtorig, dz=dz, uin=uin, drag_forces=D[:, 22], adhesion_force=D[:,23])
-        t = np.reshape(np.asarray(t, dtype=np.float64), (1,1))
+        # t = np.reshape(np.asarray(t, dtype=np.float64), (1,1))
         t += dt
         if t > endtime:
             break
@@ -356,7 +357,7 @@ for repeat in range(repeatmax):
         plotlimcounter += 1
         
         if transport: # solves trasnport equations if transport == 1
-            RH = perform_transport(Cw, Co2, V_air, dt, u_a, Dh2o, dz, Do2, channel_width, channel_height, current_density, T, Tin, Cwin, Oin, Ps, Cz, V_air_in, P)
+            RH, _, _ = perform_transport(Cw, Co2, V_air, dt, u_a, Dh2o, dz, Do2, channel_width, channel_height, current_density, T, Tin, Cwin, Oin, Ps, Cz, V_air_in, P)
 
         ## Droplet Transport and update
         # Search all injection points to see if droplet is being injected into
@@ -364,16 +365,16 @@ for repeat in range(repeatmax):
         # create new search radius function
         search_radius = 4 * D[:, 6] # i.e. search radius is 4 times the droplet radius
 
-        timer_tic += 1
-        timer_tic = 1   # NR: Häää???
+        # timer_tic += 1
+        # timer_tic = 1   # NR: Häää???
 
-        if timer_tic == 1:
-            if D.shape[0] > 1:
-                D[:, 1] = update_water_flow_rate(D.shape[0], droplet_radius=D[:, 6], droplet_zcoord=D[:,4], droplet_xcoord=D[:,2], droplet_ycoord=D[:,3],
-                                                 zp=zp, xp=xp, yp=yp, poresize=poresize, volume_flow_water_pore=volume_flow_water_pore,
-                                                 flow_rate = D[:, 1])
+        # if timer_tic == 1:
+        if D.shape[0] > 1:
+            D[:, 1] = update_water_flow_rate(D.shape[0], droplet_radius=D[:, 6], droplet_zcoord=D[:,4], droplet_xcoord=D[:,2], droplet_ycoord=D[:,3],
+                                                zp=zp, xp=xp, yp=yp, poresize=poresize, volume_flow_water_pore=volume_flow_water_pore,
+                                                flow_rate = D[:, 1])
                 
-            timer_tic = -1
+        # timer_tic = -1
         # end of the if condition timer_tic == 1
 
         ## ========== Injection volume balance ========== 
@@ -530,7 +531,7 @@ for repeat in range(repeatmax):
             z_positions[0:last_index, tt] = D[:, 4]
             unique, counts = np.unique(D[:, 5], return_counts = True)
             topologies.append(dict(zip(unique, counts)))
-            save_data_to_hdf5(vars(), dict(), f"Modification-04/iteration-{tt}")
+            save_data_to_hdf5(vars(), dict(), f"Modification-06/iteration-{tt}")
             print("Loop done")
             
             # end of the time loop for simulation with for i in tt...

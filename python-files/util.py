@@ -39,14 +39,14 @@ def calc_timestep(courant, droplet_velocity, dtorig, dz, uin, drag_forces, adhes
 
     return dt
 
-def perform_transport(Cw, Co2, V_air, dt, u_a, Dh2o, dz, Do2, W, H, current_density, T, Tin, Cwin, Oin, Ps, Cz, V_air_in, P):
+def perform_transport(concentration_water, Co2, V_air, dt, u_a, Dh2o, dz, Do2, W, H, current_density, T, Tin, concentration_waterin, Oin, Ps, Cz, V_air_in, P):
     # This is in the standard set up not used
             # transport of water vapour explicit
-            Cwn = np.copy(Cw)
+            concentration_water_old = np.copy(concentration_water)
             Co2n = np.copy(Co2)
             i = np.arange(start=1, stop=Cz.size-1, step=1)
-            # Cw[:, i] = Cwn[:, i] + dt * ((u_a[:, i-1] * Cwn[:, i-1] - u_a[:, i] * Cwn[:, i]) / dz) + dt * (Dh2o[:,i] * ((Cwn[:, i-1] - 2*Cwn[:, i] + Cwn[:, i+1]) / dz**2))
-            Cw[i] = Cwn[i] + dt * ((u_a[i-1] * Cwn[i-1] - u_a[i] * Cwn[i]) / dz) + dt * (Dh2o[i] * ((Cwn[i-1] - 2*Cwn[i] + Cwn[i+1]) / dz**2))
+            # concentration_water[:, i] = concentration_watern[:, i] + dt * ((u_a[:, i-1] * concentration_watern[:, i-1] - u_a[:, i] * concentration_watern[:, i]) / dz) + dt * (Dh2o[:,i] * ((concentration_watern[:, i-1] - 2*concentration_watern[:, i] + concentration_watern[:, i+1]) / dz**2))
+            concentration_water[i] = concentration_water_old[i] + dt * ((u_a[i-1] * concentration_water_old[i-1] - u_a[i] * concentration_water_old[i]) / dz) + dt * (Dh2o[i] * ((concentration_water_old[i-1] - 2*concentration_water_old[i] + concentration_water_old[i+1]) / dz**2))
 
             # Transport of Oxygen
             Co2[i] = Co2n[i] + dt * ((u_a[i-1] * Co2n[i-1] - u_a[i] * Co2n[i]) / dz) + dt * (Do2 * (Co2n[i-1] - 2 * Co2n[i] + Co2n[i+1]) / dz**2) - dt * (((current_density * W * dz) / (4 * 96487)) / (H * W *dz))
@@ -56,8 +56,8 @@ def perform_transport(Cw, Co2, V_air, dt, u_a, Dh2o, dz, Do2, W, H, current_dens
             T[-1] = T[-2]
 
             # water vapour
-            Cw[0] = Cwin
-            Cw[ -1] = Cwn[-2]
+            concentration_water[0] = concentration_waterin
+            concentration_water[ -1] = concentration_water_old[-2]
             
             # oxygen concentration
             Co2[0] = Oin            
@@ -72,9 +72,9 @@ def perform_transport(Cw, Co2, V_air, dt, u_a, Dh2o, dz, Do2, W, H, current_dens
 
             uaprox = V_air / (H * W)
             # Ps = Psat(T)
-            RH = (Cw * 8.314 * T) / Ps
+            RH = (concentration_water * 8.314 * T) / Ps
 
-            return RH
+            return RH, V_air, concentration_water
         # end of the if condition Transport == 1
 
 def update_water_flow_rate(number_droplets, droplet_radius, droplet_zcoord, droplet_xcoord, droplet_ycoord, zp, xp, yp, poresize, volume_flow_water_pore, flow_rate):
@@ -1013,7 +1013,7 @@ def determine_pressure_drop(W, H, uin, mug, dz, DP):
 
     return TotalP, Rel_perm, perm, DP
 
-def evaporation(droplets, Cz, Cw, T, Psat, sigma, rhoa, rhow, U_I, dt, dz, H, W, w_c, Pin):
+def evaporation(droplets, Cz, concentration_water, T, Psat, sigma, rhoa, rhow, U_I, dt, dz, H, W, w_c, Pin):
     # export_namespace_to_json("python-14-evaporation-1.json", globals())
     # Find where the location is less than the channel points
     Location_Evap = np.transpose(np.reshape(droplets[:, 4], (1, np.size(droplets[:,4]))) > np.reshape(Cz, (11,1)))
@@ -1023,7 +1023,7 @@ def evaporation(droplets, Cz, Cw, T, Psat, sigma, rhoa, rhow, U_I, dt, dz, H, W,
     i_evap = np.argmax(Location_Evap, axis=1)
 
     # Get Cbulk and Tbulk
-    Cbulk = Cw[i_evap]  # Converting to column array for droplet evaporation assessment
+    Cbulk = concentration_water[i_evap]  # Converting to column array for droplet evaporation assessment
     Tbulk = T[i_evap]
 
     # Surface is at saturated conditions of temperature of the droplet
@@ -1091,7 +1091,7 @@ def evaporation(droplets, Cz, Cw, T, Psat, sigma, rhoa, rhow, U_I, dt, dz, H, W,
     w_c.fill(0)  # Reset w_c array to zeros but it is alredy 0 ???
 
     for ie in range(len(i_evap)):
-        Cw[i_evap[ie]] = Cw[i_evap[ie]] + ((V_evap[ie] * rhow / 0.018) * dt) / (dz * H * W)
+        concentration_water[i_evap[ie]] = concentration_water[i_evap[ie]] + ((V_evap[ie] * rhow / 0.018) * dt) / (dz * H * W)
         # T[i_evap[ie]] = T[i_evap[ie]] - (h_conv[ie] * D[ie, 14] * (Tbulk[ie] - D[ie, 27]) * dt)
         # +(hlv[ie] * (D[ie, 19] * rhow) / (rhog[i_evap[ie]] * Cpg[i_evap[ie]]) * (H * W * dz)) * dt
 

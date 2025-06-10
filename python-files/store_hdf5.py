@@ -151,6 +151,9 @@ def compare_hdf5_groups(
             if var1 == "__file__" or var2 == "__file__":
                 continue
 
+            if var in name_mapping.values():
+                continue
+
             if var1 not in group1:
                 logging.warning(f"Variable '{var1}' is missing in group '{group1_name}'")
                 differences += 1

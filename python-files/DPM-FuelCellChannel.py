@@ -348,7 +348,7 @@ for repeat in range(repeatmax):
     for tt in range(max_iter): # maximum time loop
         # Initialise simulation with droplets already present
         
-        dt = calc_timestep(courant=courant, droplet_velocity=D[:, 19], dtorig=dtorig, dz=dz, uin=uin, drag_forces=D[:, 22], adhesion_force=D[:,23])
+        dt = calc_timestep(courant=courant, droplet_velocity=D[:, 19], time_step_fallback=dtorig, dz=dz, uin=uin, drag_forces=D[:, 22], adhesion_force=D[:,23])
         # t = np.reshape(np.asarray(t, dtype=np.float64), (1,1))
         t += dt
         if t > endtime:
@@ -357,6 +357,7 @@ for repeat in range(repeatmax):
         plotlimcounter += 1
         
         if transport: # solves trasnport equations if transport == 1
+            # TODO update to new function transport_aerosol
             RH, _, _ = perform_transport(Cw, Co2, V_air, dt, u_a, Dh2o, dz, Do2, channel_width, channel_height, current_density, T, Tin, Cwin, Oin, Ps, Cz, V_air_in, P)
 
         ## Droplet Transport and update

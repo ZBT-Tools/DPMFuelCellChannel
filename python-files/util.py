@@ -82,9 +82,18 @@ def update_water_flow_rate(number_droplets, droplet_radius, droplet_zcoord, drop
         # improve speed algorithm
         # TODO insert commented lines
 
+        # TODO rename to variables name scheme
+        # TODO poresize -> radius_pores
+        # radius droplet + radius pore > center droplet - center pore. One droplet can cover multiple pores
+        # TODO Check if it works also for floating droplets
         distance_compare = droplet_radius[i] + (poresize) > np.sqrt((droplet_zcoord[i] - zp)**2 + (droplet_xcoord[i] - xp)**2 + (droplet_ycoord[i]- yp)**2)
         flow_rate[i] = np.sum(distance_compare) * volume_flow_water_pore
 
+        # why is there a special case?
+        # especially, this can not occur in the original configuration.
+        # If the pores are random, than there is a zero probability that
+        # it occurs on the boundary only, but the pores are inside
+        # TODO. Check if this is useful
         if droplet_zcoord[i] == 1:
             flow_rate[i] = volume_flow_water_pore
 

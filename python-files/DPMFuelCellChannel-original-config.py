@@ -92,7 +92,7 @@ for repeat in range(repeatmax):
     T = Tdomain * np.ones(Cz.size)    # Nodal temperature of domain
     # define anononymous function, which is later used several times
     # Saturated vapour pressure equation (Pa), TODO: make clear what does it means
-    Psat = lambda T: np.exp(34.494 - (4924.99 / ((T-273) + 237.1))) / (((T-273) + 105) ** 1.57)
+    Psat = lambda T: np.exp(34.494 - (4924.99 / ((T-273) + 237.1))) / (((T-273) + 105) ** 1.57) # saturation vapor pressure of liquid water, Arden-Buck-Equation
     Ps = Psat(T)                # Initialising Psat in domain
     Pv = RHd * Ps               # Initialising vapour pressure in domain
     Pvin = RHi * Psat(Tin)      # Calculating water vapor pressure in inlet

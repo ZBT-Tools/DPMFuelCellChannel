@@ -9,6 +9,8 @@ from store_hdf5 import save_data_to_hdf5
 # from util import calc_timestep, perform_transport, update_water_flow_rate, inject_volume, balance_momentum, update_classification, collide_droplets, mark_coalescence_pairs, emerge_droplets, split_droplets, update_emerging_droplets, update_F2, update_F3, update_F4, update_F5, update_F6
 from util import *
 from time_functions import calc_time_step as calc_timestep
+import water_flow_rate as wfr
+import volume_injection
 
 # Model initialisation
 ## Model Visualisation and Saving Settings
@@ -371,15 +373,15 @@ for repeat in range(repeatmax):
 
         # if timer_tic == 1:
         if D.shape[0] > 1:
-            D[:, 1] = update_water_flow_rate(D.shape[0], droplet_radius=D[:, 6], droplet_zcoord=D[:,4], droplet_xcoord=D[:,2], droplet_ycoord=D[:,3],
-                                                zp=zp, xp=xp, yp=yp, poresize=poresize, volume_flow_water_pore=volume_flow_water_pore,
-                                                flow_rate = D[:, 1])
+            D[:, 1] = wfr.update_water_flow_rate(D.shape[0], droplet_radius=D[:, 6], droplet_zcoord=D[:,4], droplet_xcoord=D[:,2], droplet_ycoord=D[:,3],
+                                                zp=zp, xp=xp, yp=yp, radius_pores=poresize, volume_flow_water_pore=volume_flow_water_pore)
                 
         # timer_tic = -1
         # end of the if condition timer_tic == 1
 
         ## ========== Injection volume balance ========== 
-        D= inject_volume(D, dt)
+        D[:, 0], mask_positive_volume = volume_injection.inject_volume(volume_droplets=D[:, 0], volume_evaporation=D[:, 18], water_flow_rate=D[:,1], time_step=dt)
+        D = D[mask_positive_volume, :]
 
         # ========== Momentum Balance (Newton Second Law) ========== 
         D[:, 19], D[:, 4] = balance_momentum(drag_force=D[:, 22], adhesion_force=D[:, 23], 
@@ -532,7 +534,7 @@ for repeat in range(repeatmax):
             z_positions[0:last_index, tt] = D[:, 4]
             unique, counts = np.unique(D[:, 5], return_counts = True)
             topologies.append(dict(zip(unique, counts)))
-            save_data_to_hdf5(vars(), dict(), f"Modification-06/iteration-{tt}")
+            save_data_to_hdf5(vars(), dict(), f"Modification-09/iteration-{tt}")
             print("Loop done")
             
             # end of the time loop for simulation with for i in tt...

@@ -11,6 +11,7 @@ from util import *
 from time_functions import calc_time_step as calc_timestep
 import water_flow_rate as wfr
 import volume_injection
+import momentum
 
 # Model initialisation
 ## Model Visualisation and Saving Settings
@@ -384,11 +385,11 @@ for repeat in range(repeatmax):
         D = D[mask_positive_volume, :]
 
         # ========== Momentum Balance (Newton Second Law) ========== 
-        D[:, 19], D[:, 4] = balance_momentum(drag_force=D[:, 22], adhesion_force=D[:, 23], 
-                                             droplet_volume=D[:, 0], density_water=rhow, 
-                                             dt=dt, droplet_velocity=D[:, 19], 
-                                             indices_plugflow=D[:, 5] == 7, uin=uin, 
-                                             droplets_zcoord=D[:, 4])
+        D[:, 19], D[:, 4] = momentum.balance_momentum(force_drag=D[:, 22], force_adhesion=D[:, 23], 
+                                             volume_droplet=D[:, 0], density_water=rhow, 
+                                             time_step=dt, velocity_droplet=D[:, 19], 
+                                             indices_plugflow=D[:, 5] == 7, velocity_inlet=uin, 
+                                             zcoord_droplets=D[:, 4])
 
         
         ## ========== After water injection, update classifications ==========

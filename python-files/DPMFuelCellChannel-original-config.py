@@ -1748,7 +1748,7 @@ for repeat in range(repeatmax):
             z_positions[0:last_index, tt] = D[:, 4]
             unique, counts = np.unique(D[:, 5], return_counts = True)
             topologies.append(dict(zip(unique, counts)))
-            save_data_to_hdf5(vars(), dict(), f"Base/iteration-{tt}")
+            # save_data_to_hdf5(vars(), dict(), f"Base/iteration-{tt}")
             print("Loop done")
             
             # end of the time loop for simulation with for i in tt...

@@ -4,7 +4,7 @@ iterations2check = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 99]
 #iterations2check = range(0, 99)
 # iterations2check = [0]
 base_group = "Base"
-modified_group = "Modification-09"
+modified_group = "Modification-13"
 file = "data.h5"
 not_used_variables = {"_", "adapt_t",
                       "uaprox",
@@ -38,7 +38,9 @@ not_used_variables = {"_", "adapt_t",
                        "nseg", "is_idx", "Lp", "zdrop_max", "walter_cell_volume", "Ap", "plottimer", "Vp", "Water", "segment",
                     "av_vol_frac_i", "Z", "Regime_vol", "Spk", "av_vol_frac", "RegimeSatSave", "permsave", "Dseg", "segment_start", "vol_fraction", 
                      "segment_end", "regime_cell_volume", "DZ", "overlap", "NZ", "regime", "segmentRegime", "zdrop_min", "avregime_new", "Lpk", "water_cell_volume",
-                      "visualiseDropletCounter", "timer_tic", "mask_positive_volume"}
+                      "visualiseDropletCounter", "timer_tic", "mask_positive_volume",
+                      "water_cond", "y_positions", "counts", "new_topologies", "x_positions",
+                      "z_positions", "unique", "last_index"}
 
 renamed_variables = {"L" : "channel_length", 
                      "H" : "channel_height",

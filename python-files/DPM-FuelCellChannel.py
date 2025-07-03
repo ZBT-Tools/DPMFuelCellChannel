@@ -12,6 +12,9 @@ from time_functions import calc_time_step as calc_timestep
 import water_flow_rate as wfr
 import volume_injection
 import momentum
+import classification_update
+
+# np.seterr(invalid='raise') # raises error instead of warnings for division errors
 
 # Model initialisation
 ## Model Visualisation and Saving Settings
@@ -395,8 +398,29 @@ for repeat in range(repeatmax):
         ## ========== After water injection, update classifications ==========
     
         # Hier wird eine Fall Unterscheidung gemacht
+        new_topologies = classification_update.update_classification(state_droplets= D[:, 5], volume_droplets= D[:, 0], contact_angle_GDL = theta_GDL,
+                                                                    apparent_contact_angle = D[:, 24], xcoord_droplets= D[:, 2], ycoord_droplets= D[:, 3],
+                                                                    radius_droplets= D[:, 6],
+                                                                    height_droplets = D[:, 9],
+                                                                    characteristic_length_droplets= D[:, 11],
+                                                                    height_limit_slug= D[:, 25],
+                                                                    flow_rate_droplets= D[:, 1],
+                                                                    xmax= xmax,
+                                                                    ymax=ymax,
+                                                                    film_formation=film_formation,
+                                                                    plug_formation=plug_formation)
+        
+        D[:, 5] = new_topologies
 
-        D, water_cond = update_classification(D, theta_GDL, channel_width, channel_height, channel_length, plug_formation, film_formation)
+        # remove droplets outside of the channel
+        mask = classification_update.select_removed_water(zcoord_droplets=D[:, 4],
+                                                          length_droplets=D[:, 12],
+                                                          length_channel= channel_length)
+        
+        D = D[np.invert(mask), :]
+        water_cond = np.ones(D.shape[0])
+
+        # D, water_cond = update_classification(D, theta_GDL, channel_width, channel_height, channel_length, plug_formation, film_formation)
 
         ## ========== Coalescence Algorithm ========== 
         
@@ -527,15 +551,15 @@ for repeat in range(repeatmax):
             
 
             pt = t / endtime * 100
-            no_droplets.append(D.shape[0])
-            volume_droplets.append(np.sum(D[:, 0]))
-            last_index = D.shape[0]
-            x_positions[0:last_index, tt] = D[:, 2]
-            y_positions[0:last_index, tt] = D[:, 3]
-            z_positions[0:last_index, tt] = D[:, 4]
-            unique, counts = np.unique(D[:, 5], return_counts = True)
-            topologies.append(dict(zip(unique, counts)))
-            save_data_to_hdf5(vars(), dict(), f"Modification-09/iteration-{tt}")
+            # no_droplets.append(D.shape[0])
+            # volume_droplets.append(np.sum(D[:, 0]))
+            # last_index = D.shape[0]
+            # x_positions[0:last_index, tt] = D[:, 2]
+            # y_positions[0:last_index, tt] = D[:, 3]
+            # z_positions[0:last_index, tt] = D[:, 4]
+            # unique, counts = np.unique(D[:, 5], return_counts = True)
+            # topologies.append(dict(zip(unique, counts)))
+            save_data_to_hdf5(vars(), dict(), f"Modification-13/iteration-{tt}")
             print("Loop done")
             
             # end of the time loop for simulation with for i in tt...

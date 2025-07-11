@@ -40,7 +40,7 @@ not_used_variables = {"_", "adapt_t",
                      "segment_end", "regime_cell_volume", "DZ", "overlap", "NZ", "regime", "segmentRegime", "zdrop_min", "avregime_new", "Lpk", "water_cell_volume",
                       "visualiseDropletCounter", "timer_tic", "mask_positive_volume",
                       "water_cond", "y_positions", "counts", "new_topologies", "x_positions",
-                      "z_positions", "unique", "last_index"}
+                      "z_positions", "unique", "last_index", "timer_tic_coal"}
 
 renamed_variables = {"L" : "channel_length", 
                      "H" : "channel_height",

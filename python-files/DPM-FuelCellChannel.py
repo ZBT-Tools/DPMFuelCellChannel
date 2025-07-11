@@ -388,27 +388,33 @@ for repeat in range(repeatmax):
         D = D[mask_positive_volume, :]
 
         # ========== Momentum Balance (Newton Second Law) ========== 
-        D[:, 19], D[:, 4] = momentum.balance_momentum(force_drag=D[:, 22], force_adhesion=D[:, 23], 
-                                             volume_droplet=D[:, 0], density_water=rhow, 
-                                             time_step=dt, velocity_droplet=D[:, 19], 
-                                             indices_plugflow=D[:, 5] == 7, velocity_inlet=uin, 
-                                             zcoord_droplets=D[:, 4])
+        D[:, 19], D[:, 4] = momentum.balance_momentum(
+            force_drag=D[:, 22], force_adhesion=D[:, 23], 
+            volume_droplet=D[:, 0], density_water=rhow, 
+            time_step=dt, velocity_droplet=D[:, 19], 
+            indices_plugflow=D[:, 5] == 7, velocity_inlet=uin, 
+            zcoord_droplets=D[:, 4])
 
         
         ## ========== After water injection, update classifications ==========
     
         # Hier wird eine Fall Unterscheidung gemacht
-        new_topologies = classification_update.update_classification(state_droplets= D[:, 5], volume_droplets= D[:, 0], contact_angle_GDL = theta_GDL,
-                                                                    apparent_contact_angle = D[:, 24], xcoord_droplets= D[:, 2], ycoord_droplets= D[:, 3],
-                                                                    radius_droplets= D[:, 6],
-                                                                    height_droplets = D[:, 9],
-                                                                    characteristic_length_droplets= D[:, 11],
-                                                                    height_limit_slug= D[:, 25],
-                                                                    flow_rate_droplets= D[:, 1],
-                                                                    xmax= xmax,
-                                                                    ymax=ymax,
-                                                                    film_formation=film_formation,
-                                                                    plug_formation=plug_formation)
+        new_topologies = classification_update.update_classification(
+            state_droplets= D[:, 5], 
+            volume_droplets= D[:, 0],
+            contact_angle_GDL = theta_GDL,
+            apparent_contact_angle = D[:, 24],
+            xcoord_droplets= D[:, 2], 
+            ycoord_droplets= D[:, 3],
+            radius_droplets= D[:, 6],
+            height_droplets = D[:, 9],
+            characteristic_length_droplets= D[:, 11],
+            height_limit_slug= D[:, 25],
+            flow_rate_droplets= D[:, 1],
+            xmax= xmax,
+            ymax=ymax,
+            film_formation=film_formation,
+            plug_formation=plug_formation)
         
         D[:, 5] = new_topologies
 
@@ -425,17 +431,12 @@ for repeat in range(repeatmax):
         ## ========== Coalescence Algorithm ========== 
         
         if coalescence:
-            timer_tic_coal += 1
-            timer_tic_coal = 1       # Das Ergibt keinen Sinn
+            if D.shape[0] > 1:
+                d1, d2 = mark_coalescence_pairs(D.shape[0], D)
+                
 
-            if timer_tic_coal == 1:
-                if D.shape[0] > 1:
-                    d1, d2 = mark_coalescence_pairs(D.shape[0], D)
-                    
-
-                    D = collide_droplets(D, d1, d2, water_density=rhow, poresize=poresize, H=channel_height)
-                    
-            timer_tic_coal = -1
+                D = collide_droplets(D, d1, d2, water_density=rhow, poresize=poresize, H=channel_height)
+            
             
 
             D = emerge_droplets(droplets=D, pores_zcoord=zp, pores_xcoord=xp,

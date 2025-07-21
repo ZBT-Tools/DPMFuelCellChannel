@@ -4,9 +4,9 @@ from channel import Channel
 
 @dataclass
 class Pores():
-    radius_max : float = field(default= 0.5 * 50e-6)
     number_pores : int
-
+    radius_max : float = field(default= 0.5 * 50e-6)
+    
     pore_area: float = field(init=False)
 
     def __post_init__(self):
@@ -20,4 +20,4 @@ class Pores():
     def create_randomly_spaced_pores(self, channel:Channel):
         self.xcoord = np.random.rand(self.number_pores) * channel.width
         self.ycoord = np.zeros(self.number_pores)
-        self.zcoord = np.random.rand(self.number_pores) * 1.0005 / channel.length
+        self.zcoord = np.random.rand(self.number_pores) * 1.0005 / channel.length   

@@ -116,7 +116,10 @@ class Droplets():
                                  self.height_limit_slug, self.temperature_droplet]
 
     @classmethod
-    def create_new_droplets(cls, pores:Pores, radius, initial_height=1e-9, initial_temperature=343):
+    def create_new_droplets(cls, pores:Pores,
+                            radius:float,
+                            initial_height:float =1e-9,
+                            initial_temperature=343):
         """
         Construct a new Droplets instance initialized for each pore.
 
@@ -178,9 +181,25 @@ class Droplets():
 
 
     def merge_large_array(self):
+        """
+        Horizontally stack all droplet attribute arrays into one 2D array.
+
+        Returns
+        -------
+        np.ndarray
+            Stacked array where each column represents one attribute across droplets.
+        """
         return np.hstack(self._list_attributes)
     
     def select_droplets(self, mask):
+        """
+        Filter all droplet arrays in place using a boolean mask.
+
+        Parameters
+        ----------
+        mask : np.ndarray
+            Boolean array of shape (n_droplets,) indicating which to keep.
+        """
         # selects only the droplets where mask is true
-        for n, _ in enumerate(self._list_attributes):
-            self._list_attributes[n] = self._list_attributes[n][mask]
+        for i, _ in enumerate(self._list_attributes):
+            self._list_attributes[i] = self._list_attributes[i][mask]

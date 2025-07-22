@@ -3,6 +3,23 @@ from dataclasses import dataclass, field
 
 @dataclass()
 class Channel():
+    """
+    Represents a rectangular fluid channel geometry.
+    x axis - width of channel
+    y axis - height of the channel
+    z axis - length
+
+    Attributes:
+        length (float): The length of the channel (m).
+        width (float): The width of the channel (m).
+        height (float): The height of the channel (m).
+        area_GDL (float): Area of the gas diffusion layer (m²), computed as length × width.
+        volume (float): Volume of the channel (m³), computed as area_GDL × height.
+        xmax (float): Maximum x-coordinate (m), equal to width.
+        xmin (float): Minimum x-coordinate (m), set to 0.0.
+        ymax (float): Maximum y-coordinate (m), equal to height.
+        ymin (float): Minimum y-coordinate (m), set to 0.0.
+    """
     length: float
     width: float
     height: float

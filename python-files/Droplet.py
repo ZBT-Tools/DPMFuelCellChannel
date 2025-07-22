@@ -68,33 +68,33 @@ class Droplets():
     _list_attributes : list[np.ndarray]
         Internal list of all ndarray attributes for bulk operations.
     """
-    volume : np.ndarray
-    flow_rate: np.ndarray
-    xcoord: np.ndarray
-    ycoord: np.ndarray
-    zcoord: np.ndarray
-    state: np.ndarray
-    radius: np.ndarray
-    contact_radius: np.ndarray
-    radius_pore: np.ndarray
-    height: np.ndarray
-    medial_axis: np.ndarray
-    characteristic_length: np.ndarray
-    length: np.ndarray
-    area_surface: np.ndarray
-    area_cross_section: np.ndarray
-    length_adhesion_contact_line: np.ndarray
-    area_GDL: np.ndarray
-    area_solid_liquid_coverage: np.ndarray
-    volume_evaporation: np.ndarray
-    velocity_droplets: np.ndarray
-    velocity_air: np.ndarray
-    velocity_air_channel_section: np.ndarray
-    force_drag: np.ndarray
-    force_adhesion: np.ndarray
-    angle_apparent_contact: np.ndarray
-    height_limit_slug: np.ndarray
-    temperature_droplet: np.ndarray
+    volume : np.ndarray                         # 0 Column in previous implementation
+    flow_rate: np.ndarray                       # 1
+    xcoord: np.ndarray                          # 2
+    ycoord: np.ndarray                          # 3
+    zcoord: np.ndarray                          # 4
+    state: np.ndarray                           # 5
+    radius: np.ndarray                          # 6
+    contact_radius: np.ndarray                  # 7
+    radius_pore: np.ndarray                     # 8
+    height: np.ndarray                          # 9
+    medial_axis: np.ndarray                     # 10
+    characteristic_length: np.ndarray           # 11
+    length: np.ndarray                          # 12
+    area_surface: np.ndarray                    # 13
+    area_cross_section: np.ndarray              # 14
+    length_adhesion_contact_line: np.ndarray    # 15
+    area_GDL: np.ndarray                        # 16
+    area_solid_liquid_coverage: np.ndarray      # 17
+    volume_evaporation: np.ndarray              # 18
+    velocity_droplets: np.ndarray               # 19
+    velocity_air: np.ndarray                    # 20
+    velocity_air_channel_section: np.ndarray    # 21
+    force_drag: np.ndarray                      # 22
+    force_adhesion: np.ndarray                  # 23
+    angle_apparent_contact: np.ndarray          # 24
+    height_limit_slug: np.ndarray               # 25
+    temperature_droplet: np.ndarray             # 26
 
     _list_attributes: list[np.ndarray] =  field(init=False)
 

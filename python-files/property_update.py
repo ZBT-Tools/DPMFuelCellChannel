@@ -1,5 +1,6 @@
 import numpy as np
 from scipy.optimize import newton
+from channel import Channel
 
 
 def f1_equation(h: float, rpore: float, Vd: float) -> float:
@@ -107,6 +108,7 @@ def calc_surface_area(R: float, h: float) -> float:
     return 2 * np.pi * R * h
 
 
+# TODO rename to better name
 def calc_cross_section_area_90(R: float, theta_app: float) -> float:
     """
     Compute the cross-sectional area of a droplet for the
@@ -132,18 +134,30 @@ def calc_cross_section_area_90(R: float, theta_app: float) -> float:
     return np.pi * R**2 - segment_area
 
 def update_emerging_droplets(
+    volume: np.ndarray, # F[:, 0]
+    radius_pore: np.ndarray, # F1[:, 8]
+    height: np.ndarray, # F1[:, 9]
+    apparent_contact_angle : np.ndarray, # F1[:, 24]
+    area_cross_section: np.ndarray, # F1[:, 14]
+    area_surface: np.ndarray, # F1[:, 13]
+    radius_droplet: np.ndarray, # F1[:, 6]
+    state: np.ndarray, # F[:, 5]
+    channel_height: float,
+    ycoord: np.ndarray,
+    medial_axis: np.ndarray,
+    length_droplet: np.ndarray,
+    area_GDL: np.ndarray,
+    length_adhesion_contact_line: np.ndarray,
+    area_solid_liquid_coverage: np.ndarray,
     F1: np.ndarray,
     D1: np.ndarray,
     H: float,
     theta_GDL: float,
     tol: float = 1e-9,
     maxiter: int = 50,
-    height
 ) -> None:
     
-    volumes = F1[:, 0]
-    rpore = F1[:, 8]
-    heights0 = F1[:, 9]
+
 
     def solve_height(rp: float, Vd: float, h0: float) -> float:
         # Wrap the newton solver for a single droplet
@@ -158,95 +172,38 @@ def update_emerging_droplets(
 
     # Vectorized (per‐element) Newton solve
     height_droplets = np.array(
-        [solve_height(rp, Vd, h0) for rp, Vd, h0 in zip(rpore, volumes, heights0)]
+        [solve_height(rp, Vd, h0) for rp, Vd, h0 in zip(radius_pore, volume, height)]
     )
 
     # Write back converged heights and compute radii
-    conctact_radius_droplets = calc_radius(volumes, height_droplets)
-    # TODO naming of the variable
-    a90 = height_droplets - conctact_radius_droplets < 0
-    b90 = height_droplets - conctact_radius_droplets > 0
+    conctact_radius_droplets = calc_radius(volume, height_droplets)
+    # the emerging droplets have different shapes,
+    # if the contact radius is smaller than height, then we have small caps
+    # otherwise we have tall caps
+    idx_flat_caps = np.where(height_droplets - conctact_radius_droplets < 0)[0] # a90
+    idx_tall_caps = np.where(height_droplets - conctact_radius_droplets > 0)[0] # b90
 
-    # compute the apparent contact angle
-    apparent_contact_angle[b90] = np.real(np.arcsin(radius_pore[b90] / conctact_radius_droplets[b90]))
-    cross_section_area[b90] = calc_cross_section_area_90(contact_radius[b90], 2 * apparent_contact_angle[b90])
+    # update properties for tall caps (height of emerging droplets is bigger than the contact radius)
+    apparent_contact_angle[idx_tall_caps] = np.real(np.arcsin(radius_pore[idx_tall_caps] / conctact_radius_droplets[idx_tall_caps]))
+    area_cross_section[idx_tall_caps] = cross_section_area(conctact_radius_droplets[idx_tall_caps], 2 * apparent_contact_angle[idx_tall_caps])
+    area_surface[idx_tall_caps] = calc_surface_area(conctact_radius_droplets[idx_tall_caps], height_droplets[idx_tall_caps])
+    radius_droplet[idx_tall_caps] = radius_pore[idx_tall_caps]
 
-    surface_area_droplets[b90] = 
+    # update properties for flat caps, i.e. contact radius is bigger than the height
+    apparent_contact_angle[idx_flat_caps] = np.pi - np.real(np.arcsin(radius_pore[idx_flat_caps] / conctact_radius_droplets[idx_flat_caps]))
+    area_cross_section[idx_flat_caps] = calc_cross_section_area_90(conctact_radius_droplets[idx_flat_caps], apparent_contact_angle[idx_flat_caps])
+    area_surface[idx_flat_caps] = calc_surface_area(conctact_radius_droplets[idx_flat_caps], height_droplets[idx_flat_caps])
+    radius_droplet[idx_flat_caps] = conctact_radius_droplets[idx_flat_caps]
 
-def update_emerging_droplets(F1, D1, H, theta_GDL, height_droplets):
-    # Equation V = np.pi * h / 6 * (3 *rc**2 + h**2) ... We know rc and V -> h and theta
-    # height [:, 9]
-    # radius of curvature [:, 7]
-    # radius of pore [:, 8]
-    # theta_app [:, 24]
-    # droplet radius [:, 6] used for coalescence
+    # update state
+    mask = apparent_contact_angle > theta_GDL
+    state[mask] = 2 # TODO import from constant module
 
-    # holde = height_droplets # h
-    # h1 = height_droplets # h
-    # hnew = holde + 10000
-
-    # f1_error = 1e-9
-    # F1_1 = lambda rpore, h, Vd: h**3 + 3 * (rpore**2) * h - 6 * Vd / np.pi # Equation stage 1
-    # F1_J = lambda rpore, h: 3*h**2 + 3 * rpore**2 # Jacobian for stage 1
-    # F1_R = lambda Vd, h: (((3*Vd) / (np.pi * h**2)) + h) / 3 # radius as a function of height
-    # F1_Ac = lambda R, theta_1c: (R**2 / 2) * (theta_1c - np.sin(theta_1c)) # cross section area
-    # F1_As = lambda R, h: 2 * np.pi * R * h              # surface area
-    # F1_Ac_90 = lambda R, theta_app: np.pi * R**2 - ((R**2 / 2) * ((2 * (np.pi - theta_app)) - np.sin(2 * (np.pi - theta_app))))
-
-    # while np.sqrt(np.abs(np.transpose(holde-hnew) @ (holde-hnew))) > 1e-9:
-    #     # solving the height equation using the newton method
-    #     hnew = h1 - np.linalg.solve(F1_J(F1[:, 8], h1) * np.eye(D1.size), F1_1(F1[:, 8], h1, F1[:, 0]))
-    #     holde = h1
-    #     h1 = hnew
-    # # end of while loop
-    # hnew = newton(calc_volume_height_residual, x0=height_droplets, fprime=jacobian_volume_height_residual, tol=1e-9)
-
-    height_droplets = hnew                     # update height
-    F1[:, 7] = F1_R(F1[:, 0], height_droplets)  # update radius of curvature
+    ycoord = height_droplets - conctact_radius_droplets
+    medial_axis = 0.5 * (channel_height - height_droplets)
+    length_droplet = 2 * radius_droplet
+    area_GDL = np.pi * radius_droplet**2
+    length_adhesion_contact_line = radius_pore
+    area_solid_liquid_coverage = np.pi * radius_pore**2
 
 
-    # Find the indices where the radius is greater than the height
-    b90 = np.where(height_droplets - F1[:, 7] < 0)[0]  # Indexing adjusted for 0-based index (MATLAB uses 1-based indexing)
-    a90 = np.where(height_droplets - F1[:, 7] > 0)[0]
-
-    # Compute the apparent contact angle
-    F1[b90, 24] = np.real(np.arcsin(F1[b90, 8] / F1[b90, 7]))
-
-    # Compute the cross-section area using the function F1_Ac
-    F1[b90, 14] = F1_Ac(F1[b90, 7], 2 * F1[b90, 24])
-
-    # Compute the surface area using the function F1_As
-    F1[b90, 13] = F1_As(F1[b90, 7], F1[b90, 9])
-
-    # Set the radius of curvature equal to rpore for plotting
-    F1[b90, 6] = F1[b90, 8]
-
-    F1[a90, 24] = np.pi - np.real(np.arcsin(F1[a90, 8] / F1[a90, 7]))  # apparent contact angle
-    F1[a90, 14] = F1_Ac_90(F1[a90, 7], F1[a90, 24])                    # cross section area
-    F1[a90, 13] = F1_As(F1[a90, 7], F1[a90, 9])                        # surface area
-    F1[a90, 6] = F1[a90, 7]                                            # radius of curvature used for plotting
-
-    r2find = np.where(F1[:, 24] > theta_GDL)[0]                        # find indices where F1(:,25) > theta_GDL
-    F1[r2find, 5] = 2                                                  # set F1(:,6) to 2 at these indices
-    # Outcommented line
-    # F[:, 3] = height_droplets - F1[:, 6]
-    # Update y position (new method, updating radius)
-    F1[:, 3] = height_droplets - F1[:, 7]                                     
-
-    # Medial axis y location update
-    F1[:, 10] = (H - height_droplets) / 2                                    
-
-    # Length of droplet in z direction
-    F1[:, 12] = 2 * F1[:, 6]                                          
-
-    # Surface area GDL coverage
-    F1[:, 16] = np.pi * (F1[:, 6])**2                                 
-
-    # Adhesion length
-    F1[:, 15] = F1[:, 8]                                              
-
-    # Liquid-solid shear area
-    F1[:, 17] = np.pi * F1[:, 8]**2                                    
-    # end of the loop
-
-    return F1

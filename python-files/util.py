@@ -805,7 +805,7 @@ def update_F6(F6, uin, mug, sigma, rhoa, theta_wall, H, W):
 
     return F6
 
-def update_F7(F7, W, H, theta_wall,):
+def update_F7(F7, W, H, theta_wall):
     # is the same algorithm as the capillary bridge rgime
     # NR: Noted for the refactoring, but the lines below changed too.
 

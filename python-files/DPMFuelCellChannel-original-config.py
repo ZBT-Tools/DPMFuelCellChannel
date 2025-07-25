@@ -209,7 +209,7 @@ for repeat in range(repeatmax):
     rhog = Pin / (287.058 * T)              # density of air (kg/m3)
     kg = (1.97*10**(-4)) * (T**0.858)       # thermal conductivity of air (W m-1 K-1)
     alphag = kg / (Cpg * rhog)              # thermal diffusivity of air (W m-1 K-1)
-    mug = (1.691 * 10**(-5)) + (4.984*10**-8 * (T-273)) - (3.187*10**(-11) * (T - 273)**2) + (1.319*10**-14 * (T-273)**3) # kg m-2 s-1
+    mug = (1.691 * 10**(-5)) + (4.984*10**-8 * (T-273)) - (3.187*10**(-11) * (T - 273)**2) + (1.319*10**-14 * (T-273)**3) # kg m-2 s-1, viscosity_gas mu_g
     hlv = ((-2.5464 * D[:, 26]) + 2503.6) * 1000 # latent heat of vaporisation / condensation (KJ / kg) TODO This will result in a bug, since it access D
     muw = 0.0006539                         # viscosity of water (kg m-2 s-1)
     Mw = 0.018                              # molecular mass kg/mol

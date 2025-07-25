@@ -133,6 +133,24 @@ def calc_cross_section_area_90(R: float, theta_app: float) -> float:
     segment_area = (R**2 / 2) * (2 * segment_angle - np.sin(2 * segment_angle))
     return np.pi * R**2 - segment_area
 
+def calc_radius_isolated_droplets(volume: np.ndarray, theta_GDL:float):
+    return  (volume / ((4/3) * np.pi - (np.pi/3) * ((2 + np.cos(np.pi - theta_GDL)) * ((1 - np.cos(np.pi - theta_GDL))**2))))**(1/3)
+
+def calc_area_cross_section_side_wall(R, theta_c_total, x5, x3, x4):
+    return ((R**2) / 2) * (theta_c_total - np.sin(theta_c_total)) + (x5 * (x3 + x4) / 2)
+
+def calc_area_surface_side_wall(R, theta_c, x2):
+    return  2 * np.pi * R * x2 * (1 - (theta_c - np.sin(theta_c)) / 2)
+
+# TODO refactor
+def calc_area_surface_corner(R, alpha, theta_wall):
+    return  2 * np.pi * (R**2) * (1 - np.sin(alpha)) * (2 * theta_wall - np.sin(2 * theta_wall)) 
+
+def calc_cross_section_corner(R, x2, alpha_2):
+     # need to fix this cross section equation
+    # NR: WHY??? Where's the error? Why does it say on the next line to be fixed?
+    return (x2**2) / 2 + (R**2) / 2 * (2 * alpha_2 - np.sin(2 * alpha_2))
+
 def update_emerging_droplets(
     volume: np.ndarray, # F[:, 0]
     radius_pore: np.ndarray, # F1[:, 8]
@@ -203,7 +221,337 @@ def update_emerging_droplets(
     medial_axis = 0.5 * (channel_height - height_droplets)
     length_droplet = 2 * radius_droplet
     area_GDL = np.pi * radius_droplet**2
-    length_adhesion_contact_line = radius_pore
+    length_adhesion_contact_line = radius_pore # hard copy?
     area_solid_liquid_coverage = np.pi * radius_pore**2
 
+def update_isolated_droplets(volume: np.ndarray,
+                             theta_GDL: float,
+                             contact_radius: np.ndarray,
+                             radius_pore: np.ndarray,
+                             height: np.ndarray,
+                             area_cross_section: np.ndarray,
+                             angle_apparent_contact: np.ndarray,
+                             channel_height:float,
+                             area_surface: np.ndarray,
+                             radius: np.ndarray,
+                             medial_axis: np.ndarray,
+                             lenght_droplet:np.ndarray,
+                             area_GDL: np.ndarray,
+                             length_adhesion_contact_line: np.ndarray,
+                             area_solid_liquid_coverage:np.ndarray):
+    
+    # TODO clean up
+    radius_new = calc_radius_isolated_droplets(volume, theta_GDL)
+    contact_radius = radius_new
+    radius_pore = contact_radius * np.sin(np.pi - theta_GDL)
+    height = contact_radius * (1 - np.cos(theta_GDL))
+    area_cross_section = calc_cross_section_area_90(contact_radius, angle_apparent_contact)
+    area_surface = calc_surface_area(contact_radius, height)
+    radius = contact_radius # hard copy?
+    ycoord = height - radius
+    medial_axis = 0.5 * (channel_height - height)
+    length_droplet = 2 * radius
+    area_GDL = np.pi * radius**2
+    length_adhesion_contact_line = radius_pore # hard copy?
+    area_solid_liquid_coverage = np.pi * radius_pore**2
 
+    if theta_GDL < np.pi * 0.5:
+        radius = radius_pore
+
+def update_side_wall(theta_wall:float, 
+                     theta_GDL:float,
+                    volume:np.ndarray,
+                    contact_radius:np.ndarray,
+                    radius_pore:np.ndarray,
+                    length_adhesion_contact_line:np.ndarray,
+                    height:np.ndarray,
+                    area_cross_section:np.ndarray,
+                    area_surface:np.ndarray,
+                    radius:np.ndarray,
+                    medial_axis:np.ndarray,
+                    channel_width:float,
+                    length:np.ndarray,
+                    area_GDL: np.ndarray,
+                    area_solid_liquid_coverage:np.ndarray,
+                    xcoord:np.ndarray,
+                    ycoord:np.ndarray,
+                    channel_xmin: float,
+                    channel_xmax: float,
+                    channel_ymin: float
+                    ):
+    # Question: Naming here is according to the paper
+    alpha_wall = 0.5 * np.pi - theta_wall
+    alpha_GDL = theta_GDL - 0.5 * np.pi
+    theta_c = 2 * (np.pi - theta_GDL)
+
+    if theta_GDL < 0.5 * np.pi:
+        theta_c = theta_GDL
+
+    theta_c_total = theta_wall + alpha_GDL
+
+    a3 = 2 - (3 * np.sin(alpha_wall)) + np.sin(alpha_wall)**3 # shape factor from Laplace Young Equation ? 
+    b3 = 1 - (theta_c - np.sin(theta_c)) / ( 2 * np.pi) #  segment area factor  [area of circular cap segment] / (full circle)
+    c3 = np.pi * a3 * b3
+
+    radius_curvature = (3 * volume / c3)**(1/3)
+
+    x1 = radius_curvature * np.sin(alpha_wall)
+    x2 = radius_curvature - x1
+    x3 = radius_curvature * np.sin(alpha_GDL)
+    x4 = np.sqrt(radius_curvature**2 - x1**2)
+    x5 = (x3 / np.tan(alpha_GDL) - x1) / (1 - np.cos(theta_wall))
+    
+    contact_radius = radius_curvature * np.ones(contact_radius.shape[0])
+    radius_pore = x4 # ? add ones
+    length_adhesion_contact_line = x4 + x3 + contact_radius - x1
+    height = x3 + x4
+    area_cross_section = calc_area_cross_section_side_wall(radius_curvature, theta_c_total, x5, x3, x4)
+    area_surface = calc_area_surface_side_wall(radius_curvature, theta_c, x2)
+    radius = np.copy(contact_radius)
+    medial_axis = (channel_width - x2) * 0.5
+    length = np.copy(contact_radius)
+
+    area_GDL = ((((x3 / np.tan(alpha_GDL)) - x1) / (1 - np.cos(theta_wall)))**2 / 2) * (2 * theta_wall - np.sin(2 * theta_wall))
+    area_Solid_liquid_coverage = np.pi * x4**2
+
+    # Determine x and y location of droplets
+    idx_x3min = np.where(xcoord < channel_width * 0.5)[0]
+    idx_x3max = np.where(xcoord > channel_width * 0.5)[0]
+    
+    # update x positions
+    xcoord[idx_x3min] = channel_xmin - x1[idx_x3min]
+    xcoord[idx_x3max] = channel_xmax - x1[idx_x3max]
+    
+    # update y position
+    idx_ymin = np.where(ycoord == channel_ymin)[0] # not necessary
+    ycoord[idx_ymin] = channel_ymin + x3[idx_ymin]
+    ycoord = height - x4
+
+
+def update_corner(theta_wall:float,
+                volume:np.ndarray,
+                contact_radius:np.ndarray,
+                radius_pore:np.ndarray,
+                area_cross_section:np.ndarray,
+                area_surface:np.ndarray,
+                radius:np.ndarray,
+                characteristic_length:np.ndarray,
+                medial_axis:np.ndarray,
+                length:np.ndarray,
+                area_GDL:np.ndarray,
+                ycoord:np.ndarray,
+                xcoord:np.ndarray,
+                length_adhesion_contact_line:np.ndarray,
+                area_solid_liquid_coverage:np.ndarray,
+                channel_width:float,
+                channel_ymax:float,
+                channel_xmax:float,
+                channel_xmin:float):
+    alpha = 0.5 * np.pi - theta_wall
+    alpha2 = theta_wall - 0.25 * np.pi
+    shape_factor =  2 - 3 * np.sin(alpha)+ np.sin(alpha)**3
+    b4 = 2 * theta_wall - np.sin(2 * theta_wall) # TODO rename
+    c4 = 2 * b4
+
+    new_radius = ( 6 * volume / (shape_factor * b4))**(1/3)
+    x1 = new_radius * np.sin(alpha)
+    x2 = new_radius - x1
+
+
+    contact_radius = np.copy(new_radius)
+    radius_pore = contact_radius * (1 - np.sin(alpha))
+    area_cross_section = calc_cross_section_corner(contact_radius, x2, alpha2)
+    area_surface = calc_area_surface_corner(contact_radius, alpha, theta_wall)
+    radius = np.copy(new_radius)
+    characteristic_length = np.copy(x2)
+    medial_axis = (channel_width - x2) * 0.5
+    length = 2 * new_radius * np.sin(theta_wall)
+    area_GDL = np.zeros_like(area_GDL)
+    ycoord = channel_ymax + x1
+    length_adhesion_contact_line = 2 * x2
+    area_solid_liquid_coverage = 2 * np.pi * (contact_radius**2) * (theta_wall / np.pi)
+
+    idx_xmin = np.where(xcoord < channel_width * 0.5)[0]
+    idx_xmax = np.where(xcoord > channel_width * 0.5)[0]
+
+    xcoord[idx_xmin] = channel_xmin - x1[idx_xmin]
+    xcoord[idx_xmax] = channel_xmax + x1[idx_xmax]
+
+
+def update_capillary_bridge(volume:np.ndarray,
+                            channel_width: float,
+                            channel_height: float,
+                            theta_wall:float,
+                            contact_radius:np.ndarray,
+                            radius:np.ndarray,
+                            length:np.ndarray,
+                            area_cross_section:np.ndarray,
+                            area_surface:np.ndarray,
+                            medial_axis:np.ndarray,
+                            area_GDL: np.ndarray,
+                            xcoord:np.ndarray,
+                            ycoord:np.ndarray,
+                            radius_pore:np.ndarray,
+                            length_adhesion_contact_line:np.ndarray,
+                            area_soid_liquid_coverage:np.ndarray,
+                            characteristic_length:np.ndarray,
+                            height:np.ndarray
+                            ):
+    z1 = 0.5 * channel_width / np.cos(theta_wall) * (1 - np.cos((np.pi * 0.5) - theta_wall))
+    R1 = 0.5 * channel_width / np.cos(theta_wall)
+
+    theta_1 = np.pi - 2 * theta_wall
+    theta_2 = 2 * theta_wall
+
+    phi_1 = R1**2 * (theta_1 - np.sin(theta_1)) / (2 * z1 * channel_width)
+    phi_2 = (theta_2 - np.sin(theta_2)) / (2 * np.pi)
+
+    # what are these factors???
+    a = phi_2 * channel_width * np.pi
+    b = -2 * phi_2 * channel_width * np.pi * phi_1 * z1
+    c = phi_2 * channel_width * np.pi * phi_1 * z1**2 - volume
+
+    R2 = (b + np.sqrt(b**2 - 4 * a * c)) / (2 * a)
+    R3 = R2 - z1
+    h = R2 * ( 1 - np.cos(theta_wall))
+    h3 = R3 * (1 - np.cos(theta_wall))
+
+    hb = h3 - channel_height
+    hb[hb < 0] = 0.0
+    cb = 2 * R2 * np.sin(np.arccos(1 - hb / R2))
+    cb[cb < 0] = 0.0
+
+    # update droplet properties
+    contact_radius = np.copy(R2)
+    radius = np.copy(R2)
+    length = 2 * R2 * np.sin(theta_wall)
+    area_cross_section = h * channel_width
+    area_cross_section = np.clip(area_cross_section, a_max=channel_height * channel_height)
+    area_surface = np.pi * R2 * phi_2 * channel_width
+    medial_axis = 0.5 * (channel_height - h)
+    area_GDL = cb * channel_width
+    xcoord = 0.5 * channel_width
+    ycoord = channel_height + R2 - h
+    radius_pore = channel_width + 2 * (R2 *(1 - np.cos(theta_wall)))
+    lenght_adhesion_contact_line = channel_width
+    area_solid_liqid_coverage = length * channel_width
+    characteristic_length = h
+    height = h3
+
+
+def update_filmflow(velocity_inlet:np.ndarray,
+                    viscosity_gas:float, 
+                    tension_water:float, 
+                    density_air:float,
+                    theta_wall:float,
+                    channel_width:float,
+                    channel_height:float,
+                    velocity_droplets:np.ndarray,
+                    contact_radius:np.ndarray,
+                    volume:np.ndarray,
+                    radius:np.ndarray,
+                    length:np.ndarray,
+                    area_cross_section:np.ndarray,
+                    area_surface:np.ndarray,
+                    medial_axis:np.ndarray,
+                    xcoord:np.ndarray,
+                    ycoord:np.ndarray,
+                    radius_pore:np.ndarray,
+                    length_adhesion_contact_line:np.ndarray,
+                    area_solid_liquid_coverage:np.ndarray,
+                    characteristic_length:np.ndarray,
+                    height:np.ndarray
+                    ):
+    
+    relative_velocity = velocity_inlet - velocity_droplets
+    capillary_number = relative_velocity * viscosity_gas / tension_water
+    inertial_to_capillary_ratio = density_air * relative_velocity**2 / (4 * tension_water * (1 - np.cos(theta_wall)))
+
+    # Coefficients for equation
+    a6 = inertial_to_capillary_ratio
+    b6 = 1 + (3 * capillary_number * channel_height / (1 - np.cos(theta_wall))) - (2 * capillary_number * channel_height)
+    c6 = -(3 * capillary_number * channel_height / (1 - np.cos(theta_wall))) - (2 * channel_height)
+    d6 = channel_height**2
+
+    # Anonymous functions for f6 and df6
+    f6 = lambda h6: a6 * (h6**3) + b6 * (h6**2) + (c6 * h6) + d6
+    df6 = lambda h6: 3 * a6 * (h6**2) + 2 * b6 * h6 + c6
+
+    # Initializations
+    h6 = np.zeros_like(velocity_inlet)
+    holde6 = h6.copy()
+    h16 = h6.copy()
+    hnew6 = holde6 + 10000
+
+    iter6 = 0
+    w6 = 0.7
+
+    # Newton-Raphson iterations to solve for h6
+    while np.sqrt(np.abs(np.dot(holde6 - hnew6, holde6 - hnew6.T))) > 1e-12:
+        hnew6 = h16 - np.linalg.solve(w6 * f6(h16) / df6(h16))
+        holde6 = h16
+        h16 = hnew6
+        iter6 += 1
+
+    h16 = np.clip(h16, 0, channel_height)
+    height_limit_slug = h16
+    area_cross_section = channel_height * channel_width
+    
+    theta_1 = np.pi - 2 * theta_wall
+    theta_2 = 2 * (theta_wall - np.pi / 4)
+    R1 = 0.5 * channel_width / np.cos(theta_1)
+    x1 = np.tan(np.pi / 4) * height_limit_slug
+    x2 = x1 / np.tan(theta_2)
+    R2 = contact_radius
+
+    L6 = (volume - (2 * h6 * x1 * channel_width) - ((R2**2) * (theta_2 - np.sin(theta_2)) * channel_width)) / \
+        ((h6 * channel_width) - ((R1**2) / 2) * (theta_1 - np.sin(theta_1)))
+
+    L6 = np.clip(L6, a_min = 0)
+    L6 += 2 * R2
+
+    Rplot = (L6**2) / (8 * h6) + 0.5 * h6
+    y = channel_height + Rplot - h6
+
+    contact_radius = np.copy(R2)
+    radius = np.copy(Rplot)
+    length = np.copy(L6)
+    area_cross_section = np.minimum(h6 * channel_width, channel_width * channel_height)
+    area_surface = channel_width * L6
+    medial_axis = 0.5 * (channel_height - h6)
+    xcoord = 0.5 * channel_width 
+    ycoord = np.copy(y)
+
+    radius_pore = channel_width + 2 * (R2 * (1 - np.cos(theta_wall)))
+    length_adhesion_contact = np.copy(radius_pore)
+    area_solid_liquid_coverage = L6 * channel_width + 2 * h6 * L6
+    characteristic_length = channel_width * np.ones_like(characteristic_length)
+    height = np.copy(h6)
+
+
+def update_plugflow(channel_width:float,
+                    channel_height:float,
+                    theta_wall:float,
+                    volume:np.ndarray):
+    z1 = (0.5 * channel_width / np.cos(theta_wall)) * (1 - np.cos(np.pi / 2 - theta_wall))
+    R1 = 0.5 * channel_width / np.cos(theta_wall)
+    theta_1 = np.pi - 2 * theta_wall
+    theta_2 = 2 * theta_wall
+
+    phi_1 = R1**7 * (theta_1 - np.sin(theta_1) / (2 * z1 * channel_width))
+    phi_2 = (theta_2 - np.sin(theta_2)) / (2 * np.pi)
+
+    a = phi_2 * channel_width * np.pi
+    b = -2 * phi_2 * channel_width * np.pi * phi_1 * z1
+    c = phi_2 * channel_width * np.pi * phi_1 * (z1**2) - volume
+
+    # Solve the quadratic equation for R72
+    R2 = (b + np.sqrt(b**2 - 4 * a * c)) / (2 * a)
+    R3 = R2 - z1
+    h = R2 * (1 - np.cos(theta_wall))
+    h3 = R3 * (1 - np.cos(theta_wall))
+
+    hb = h3 - channel_height
+    hb = np.clip(hb, a_min = 0.0)
+    
+                     

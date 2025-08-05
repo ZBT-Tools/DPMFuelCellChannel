@@ -2,6 +2,7 @@ import numpy as np
 from dataclasses import dataclass, field
 from initalisation import calc_flow_rate_from_velocity
 from pores import Pores
+from constants import *
 
 @dataclass
 class Droplets():
@@ -102,6 +103,8 @@ class Droplets():
         """
         Populate `_list_attributes` with all ndarray attributes for vectorized operations.
         """
+
+        # the order of the list ist important, because it is used 
         self._list_attributes = [self.volume, self.flow_rate, self.xcoord,
                                  self.ycoord, self.zcoord, self.state,
                                  self.radius, self.contact_radius,
@@ -119,7 +122,9 @@ class Droplets():
     def create_new_droplets(cls, pores:Pores,
                             radius:float,
                             initial_height:float =1e-9,
-                            initial_temperature=343):
+                            initial_temperature=343,
+                            theta_GDL:float=np.deg2rad(120),
+                            theta_hyst:float=np.deg2rad(25)):
         """
         Construct a new Droplets instance initialized for each pore.
 
@@ -133,6 +138,10 @@ class Droplets():
             Starting cap height for each droplet (m).
         initial_temperature : float, optional
             Initial droplet temperature (K).
+        theta_GDL : float, optional
+            GDL contact angle (radians)
+        theta_hyst : float, optional
+            contact angle hysteresis (radians)
 
         Returns
         -------
@@ -158,7 +167,7 @@ class Droplets():
         length = np.zeros(number_droplets)
         area_surface = np.zeros(number_droplets)
         area_cross_section = np.zeros(number_droplets)
-        length_adhesion_contact_line = 2 * radius # TODO # contact line normal to flow (adhesion force length) NAME?
+        length_adhesion_contact_line = 2 * radius * np.ones(number_droplets) # TODO # contact line normal to flow (adhesion force length) NAME?
         area_GDL = np.zeros(number_droplets)
         area_solid_liquid_coverage = np.zeros(number_droplets)
         volume_evaporation = np.zeros(number_droplets)
@@ -166,7 +175,7 @@ class Droplets():
         velocity_air = np.zeros(number_droplets)
         velocity_air_channel_section = np.zeros(number_droplets)
         force_drag = np.zeros(number_droplets)
-        force_adhesion = None# TODO
+        force_adhesion =  (24/(np.pi**3)) * TENSION_WATER * 2 * length_adhesion_contact_line * (np.cos(theta_GDL - theta_hyst) - np.cos(theta_GDL)) # adhesion force (N) None# TODO
         angle_apparent_contact = np.zeros(number_droplets)
         height_limit_slug = np.ones(number_droplets)
         temperature_droplet = np.ones(number_droplets) * initial_temperature
@@ -191,7 +200,7 @@ class Droplets():
         """
         return np.hstack(self._list_attributes)
     
-    def select_droplets(self, mask):
+    def keep_droplets(self, mask):
         """
         Filter all droplet arrays in place using a boolean mask.
 
@@ -203,3 +212,33 @@ class Droplets():
         # selects only the droplets where mask is true
         for i, _ in enumerate(self._list_attributes):
             self._list_attributes[i] = self._list_attributes[i][mask]
+
+    def select(self, mask: np.ndarray) -> "Droplets":
+        """
+        Return a new Droplets object containing only the rows where `mask` is True.
+        """
+        # slice every array in the same order
+        sliced = [arr[mask] for arr in self._list_attributes]
+        # unpack into a new Droplets
+        return Droplets(*sliced)
+
+    def concatenate(self, other: "Droplets", axis: int = 0) -> "Droplets":
+        """
+        Return a new Droplets by concatenating corresponding arrays
+        from `self` and `other` along the given axis.
+        """
+        # sanity check: same number of attributes
+        if len(self._list_attributes) != len(other._list_attributes):
+            raise ValueError("Cannot concatenate: attribute mismatch")
+
+        # concatenate each pair of arrays
+        combined = [
+            np.concatenate((a, b), axis=axis)
+            for a, b in zip(self._list_attributes, other._list_attributes)
+        ]
+
+        # unpack into a new Droplets
+        return Droplets(*combined)
+
+    # optional: make + shorthand for concatenate
+    __add__ = concatenate

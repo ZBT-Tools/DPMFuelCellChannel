@@ -632,7 +632,7 @@ for repeat in range(repeatmax):
                     # determine sum of radii
                     DR = D[ij[k,0], 6] + D[ij[k,1], 6]
                     # special case for film flow because R is very large
-                    mask = (D[ij[k,0], 5] == 6) & (D[ij[k,0], 6] == 6)
+                    mask = (D[ij[k,0], 5] == 6) & (D[ij[k,0], 5] == 6)
                     film_index = np.where(mask) # Why is here a double logical?
                     DR[film_index] = (D[ij[film_index, 0], 12] / 2) + (D[ij[film_index, 1], 12]/2)
 

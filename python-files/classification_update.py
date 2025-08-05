@@ -1,13 +1,7 @@
 import numpy as np
 
-TOPOLOGY_GHOST_DROPLET = 0  # used for droplets with no volume yet
-TOPOLOGY_EMERGING = 1
-TOPOLOGY_ISOLATED = 2
-TOPOLOGY_SIDE_WALL = 3
-TOPOLOGY_CORNER = 4
-TOPOLOGY_CAPILLARY_BRIDGE = 5
-TOPOLOGY_FILMFLOW = 6
-TOPOLOGY_PLUGFLOW = 7
+# import constants with the droplet's state
+from constants import *
 
 
 def update_emerging_droplets(state_droplets: np.ndarray,

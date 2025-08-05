@@ -210,7 +210,7 @@ for repeat in range(repeatmax):
     # Fuel Cell Dimensions (not used)
     GDLy = 200e-6                           # Thickness of GDL (unused)
     MPLy = 10e-6                            # Thickness of MPL (unused)
-    CLy = 10e-6                             # Thickness of CL
+    CLy = 10e-6                             # Thickness of CL  (unused)
 
     # Physical Properties of cell
     Do2 = 2.19e-5                           # Diffusion coefficient of oxygen in nitrogen (m2/s)
@@ -560,7 +560,7 @@ for repeat in range(repeatmax):
             # z_positions[0:last_index, tt] = D[:, 4]
             # unique, counts = np.unique(D[:, 5], return_counts = True)
             # topologies.append(dict(zip(unique, counts)))
-            save_data_to_hdf5(vars(), dict(), f"Modification-13/iteration-{tt}")
+            # save_data_to_hdf5(vars(), dict(), f"Modification-13/iteration-{tt}")
             print("Loop done")
             
             # end of the time loop for simulation with for i in tt...

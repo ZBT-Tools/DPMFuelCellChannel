@@ -3,7 +3,7 @@
 import numpy as np
 import unittest
 
-from classification_update import update_classification2 as update_classification
+from classification_update import update_classification
 
 def old_classification(droplets, theta_GDL, W, H, L, plug_formation, film_formation):
      ## ========== After water injection, update classifications ==========

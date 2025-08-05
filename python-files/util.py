@@ -258,7 +258,7 @@ def mark_coalescence_pairs(number_droplets:int, droplets):
     DR = droplets[ij[k,0], 6] + droplets[ij[k,1], 6]
     # special case for film flow because R is very large
     mask = (droplets[ij[k,0], 5] == 6) & (droplets[ij[k,0], 6] == 6)
-    film_index = np.where(mask) # Why is here a double logical?
+    film_index = np.where(mask) # Convert mask to indices
     DR[film_index] = (droplets[ij[film_index, 0], 12] / 2) + (droplets[ij[film_index, 1], 12]/2)
 
     # mark pair for coalescence
@@ -281,7 +281,7 @@ def collide_droplets(droplets, d1, d2, water_density, poresize, H):
         # except Exception as e:
             # print(e)
 
-        # Create dvolumes matrix
+        # Create dvolumes matrix, not used
         dvolumes = np.array([
             [droplets[d1[ik], 2], droplets[d2[ik], 2]],
             [droplets[d1[ik], 3], droplets[d2[ik], 3]],
@@ -352,7 +352,7 @@ def collide_droplets(droplets, d1, d2, water_density, poresize, H):
 
 def emerge_droplets(droplets, pores_zcoord, pores_xcoord, pores_ycoord, poresize, original_droplets, maxdroplets):
     i_e = 0  # Initialize emergence index
-
+    s = np.zeros((droplets.shape[0], pores_xcoord.shape[0])) # debug variable
     # Loop through all points in zp
     for i_p in range(pores_zcoord.shape[0]):
         # Calculate the distance between the current point and all droplets
@@ -362,7 +362,7 @@ def emerge_droplets(droplets, pores_zcoord, pores_xcoord, pores_ycoord, poresize
         # Set distances to 0 based on conditions
         s2[droplets[:, 5] == 1] = 0  # D(:,6)==1 in MATLAB becomes D[:,5]==1 in NumPy (0-indexing)
         s2[droplets[:, 5] == 0] = 0  # D(:,6)==0 in MATLAB becomes D[:,5]==0 in NumPy
-
+        s[:, i_p] = s2
         # Check which pores are covered
         pore_cover = s2 < dr2
         
@@ -998,7 +998,7 @@ def balance_force(droplets, H, W, u_a, rhoa, mug, muw, uin, theta_GDL, theta_wal
     # Adhesion force calculation
     droplets[:, 23] = sigma * droplets[:, 15] * (np.cos(REC) - np.cos(ADV))  # new adhesion
 
-    # Special case for plug
+    # Special case for film flow
     droplets[droplets[:, 5] == 6, 23] = sigma * droplets[droplets[:, 5] == 6, 15] * (np.cos(REC[droplets[:, 5] == 6]) - np.cos(ADV[droplets[:, 5] == 6]))
 
     # Record Pressure Drop from Droplets Alone

@@ -1,11 +1,12 @@
 import numpy as np
 from channel import Channel
 from pores import Pores
+from constants import *
 
-MOLAR_MASS_H2O = 0.018  # kg / mol
-FARRADAY_CONSTANT = 96487 # Farraday constant 
-DENSITY_WATER = 1e3 # kg / m3
-TENSION_SURFACE_WATER = 0.072
+# MOLAR_MASS_H2O = 0.018  # kg / mol
+# FARRADAY_CONSTANT = 96487 # Farraday constant 
+# DENSITY_WATER = 1e3 # kg / m3
+# TENSION_SURFACE_WATER = 0.072
 
 
 def calc_flow_rate(channel: Channel, current_density: float, pores: Pores):

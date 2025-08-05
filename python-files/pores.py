@@ -20,4 +20,19 @@ class Pores():
     def create_randomly_spaced_pores(self, channel:Channel):
         self.xcoord = np.random.rand(self.number_pores) * channel.width
         self.ycoord = np.zeros(self.number_pores)
-        self.zcoord = np.random.rand(self.number_pores) * 1.0005 / channel.length   
+        self.zcoord = np.random.rand(self.number_pores) * 1.0005 / channel.length
+
+    def select(self, mask: np.ndarray) -> "Pores":
+        """
+        Return a brand-new Pores object containing only the pores
+        where mask[i] is True.
+        """
+        # 1. Count how many survive
+        n_new = int(np.count_nonzero(mask))
+        # 2. Instantiate a fresh object (pore_area is recomputed)
+        new = Pores(number_pores=n_new, radius_max=self.radius_max)
+        # 3. Copy over filtered coords
+        new.xcoord = self.xcoord[mask].copy()
+        new.ycoord = self.ycoord[mask].copy()
+        new.zcoord = self.zcoord[mask].copy()
+        return new   

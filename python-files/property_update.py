@@ -439,6 +439,7 @@ def update_capillary_bridge(volume:np.ndarray,
     height = h3
 
 
+
 def update_filmflow(velocity_inlet:np.ndarray,
                     viscosity_gas:float, 
                     tension_water:float, 
@@ -528,11 +529,27 @@ def update_filmflow(velocity_inlet:np.ndarray,
     characteristic_length = channel_width * np.ones_like(characteristic_length)
     height = np.copy(h6)
 
-
+# on the lowest level of the code it is ok to use variable names like
+# phi_1 and then refer to the paper in the docstrings
 def update_plugflow(channel_width:float,
                     channel_height:float,
                     theta_wall:float,
-                    volume:np.ndarray):
+                    volume:np.ndarray,
+                    contact_radius:np.ndarray,
+                    radius:np.ndarray,
+                    length:np.ndarray,
+                    area_cross_section:np.ndarray,
+                    area_surface:np.ndarray,
+                    area_GDL: np.ndarray,
+                    medial_axis:np.ndarray,
+                    xcoord:np.ndarray,
+                    ycoord:np.ndarray,
+                    radius_pore:np.ndarray,
+                    length_adhesion_contact_line:np.ndarray,
+                    area_solid_liquid_coverage :np.ndarray,
+                    characteristic_length:np.ndarray,
+                    height:np.ndarray
+                    ):
     z1 = (0.5 * channel_width / np.cos(theta_wall)) * (1 - np.cos(np.pi / 2 - theta_wall))
     R1 = 0.5 * channel_width / np.cos(theta_wall)
     theta_1 = np.pi - 2 * theta_wall
@@ -555,3 +572,22 @@ def update_plugflow(channel_width:float,
     hb = np.clip(hb, a_min = 0.0)
     
                      
+    L7 = volume / (channel_height * channel_width)
+    contact_radius = 0.5 * L7
+    radius = 0.5 * L7
+    length = np.copy(L7)
+    area_cross_section = np.minimum(h3 * channel_width, channel_width * channel_height)
+    area_surface = np.pi * R2 * phi_2 * channel_width
+    medial_axis = 0.5 * (channel_height - h)
+    area_GDL = np.zeros_like(area_GDL)
+
+    xcoord = 0.5 * channel_width 
+    ycoord = 0.5 * channel_height
+
+    radius_pore = channel_width + 2 * (R2 * (1 - np.cos(theta_wall)))
+    length_adhesion_contact_line = np.copy(radius_pore)
+    area_solid_liquid_coverage = length * channel_width
+
+    characteristic_length = np.copy(h)
+    height = np.copy(h3)
+

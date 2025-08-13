@@ -117,6 +117,11 @@ class Droplets():
                                  self.velocity_air_channel_section, self.force_drag,
                                  self.force_adhesion, self.angle_apparent_contact,
                                  self.height_limit_slug, self.temperature_droplet]
+        
+    # it seems like, the list _list_attributes does not automatically refreshes
+    # this needs to be called in every wrapper
+    def refresh(self):
+        self.__post_init__()
 
     @classmethod
     def create_new_droplets(cls, pores:Pores,
@@ -154,9 +159,9 @@ class Droplets():
         volume = np.zeros(number_droplets)
         _, flow_rate_pore = calc_flow_rate_from_velocity(velocity_water=0.1, pores=pores)
         flow_rate = flow_rate_pore * np.ones(number_droplets)
-        xcoord = pores.xcoord
-        ycoord = pores.ycoord
-        zcoord = pores.zcoord
+        xcoord = np.copy(pores.xcoord)
+        ycoord = np.copy(pores.ycoord)
+        zcoord = np.copy(pores.zcoord)
         state = np.zeros(number_droplets)
         radius_droplet = radius * np.ones(number_droplets)
         contact_radius = radius * np.ones(number_droplets)
@@ -189,16 +194,6 @@ class Droplets():
                 force_adhesion, angle_apparent_contact, height_limit_slug, temperature_droplet)
 
 
-    def merge_large_array(self):
-        """
-        Horizontally stack all droplet attribute arrays into one 2D array.
-
-        Returns
-        -------
-        np.ndarray
-            Stacked array where each column represents one attribute across droplets.
-        """
-        return np.hstack(self._list_attributes)
     
     def keep_droplets(self, mask):
         """
@@ -242,3 +237,18 @@ class Droplets():
 
     # optional: make + shorthand for concatenate
     __add__ = concatenate
+
+    def to_array(self) -> np.ndarray:
+        """
+        Return a 2D array where each row is a droplet and each column is one of the attributes.
+        
+        Returns
+        -------
+        np.ndarray
+            A 2D array of shape (num_droplets, num_attributes).
+        """
+        return np.column_stack(self._list_attributes)
+    
+    # TODO this should be improved
+    def get_number_droplets(self) -> int:
+        return self.volume.shape[0]

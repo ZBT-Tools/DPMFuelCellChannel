@@ -1,7 +1,19 @@
 import numpy as np
 from scipy.sparse import coo_matrix, triu
+from Droplet import Droplets
+from copy import deepcopy
 
-# module for marking collission pairs and 
+# module for marking collission pairs and collide droplets
+
+# wrappper
+def mark_coalescence_pairs_droplets(droplets:Droplets):
+    return mark_coalescence_pairs(number_droplets=droplets.get_number_droplets(),
+                                  xcoord_droplets=droplets.xcoord,
+                                  ycoord_droplets=droplets.ycoord,
+                                  zcoord_droplets=droplets.zcoord,
+                                  radius_droplets=droplets.radius,
+                                  state_droplets=droplets.state,
+                                  length_droplets=droplets.length)
 
 def mark_coalescence_pairs(number_droplets:int, 
                             xcoord_droplets:np.ndarray,
@@ -68,86 +80,36 @@ def adjust_film_length(state_droplets, length_droplets, sum_radii, ij, k):
     return sum_radii
 
 
+def collision_droplets(droplets:Droplets,
+                       d1: np.ndarray, # list of indices for first droplet
+                       d2: np.ndarray, # list of indices for second droplet
+                       radius_pore:float,
+                       channel_height:float):
+    
+    new_droplets = deepcopy(droplets.select(d1))
+    droplet1 = droplets.select(d1)
+    droplet2 = droplets.select(d2)
+    # volume balance
+    new_droplets.volume = droplet1.volume + droplet2.volume
+    
+    # new x, y, z, coordinates as weighted average
+    # the water_density in the original code cancels out
+    new_droplets.xcoord = (droplet1.volume * droplet1.xcoord + droplet2.volume * droplet2.xcoord) / (droplet1.volume + droplet2.volume)
+    new_droplets.ycoord = (droplet1.volume * droplet1.ycoord + droplet2.volume * droplet2.ycoord) / (droplet1.volume + droplet2.volume)
+    new_droplets.zcoord = (droplet1.volume * droplet1.zcoord + droplet2.volume * droplet2.zcoord) / (droplet1.volume + droplet2.volume)
 
+    # determine new state
+    new_droplets.state = np.maximum(droplet1.state, droplet2.state)
 
-def collide_droplets(droplets, d1, d2, water_density, poresize, H):
-    # Question: Initialising all values?
-     # for all colliding droplets
+    # determine new radii
+    new_droplets.radius = np.maximum(droplet1.radius, droplet2.radius)
+    new_droplets.contact_radius = np.maximum(droplet1.contact_radius, droplet2.contact_radius)
+    new_droplets.radius_pore = radius_pore * np.ones_like(new_droplets.radius_pore)
 
-    Dn = np.zeros((d1.shape[0], droplets.shape[1]))  # Preallocate Dn matrix
+    # update velocity of droplet by weighted average
+    new_droplets.velocity_droplets = (droplet1.volume * droplet1.velocity_droplets + droplet2.volume * droplet2.velocity_droplets) / (droplet1.volume + droplet2.volume)
 
-    for ik in range(d1.shape[0]):
-        # Find the largest droplet between d1 and d2
-        # try:
-        # max_index = np.argmax([droplets[d1[ik], 0], droplets[d2[ik], 0]]) - 1
-        # except Exception as e:
-            # print(e)
+    new_droplets.medial_axis = 0.5 * channel_height * np.ones_like(new_droplets.medial_axis)
+    new_droplets.temperature_droplet = np.maximum(droplet1.temperature_droplet, droplet2.temperature_droplet)
 
-        # Create dvolumes matrix
-        dvolumes = np.array([
-            [droplets[d1[ik], 2], droplets[d2[ik], 2]],
-            [droplets[d1[ik], 3], droplets[d2[ik], 3]],
-            [droplets[d1[ik], 4], droplets[d2[ik], 4]]
-        ])
-
-        # Initialize new droplet as a copy of the first droplet
-        Dn[ik, :] = np.copy(droplets[d1[ik], :])
-
-        # Volume balance
-        Dn[ik, 0] = droplets[d1[ik], 0] + droplets[d2[ik], 0]
-
-        # x, y, z position calculations
-        Dn[ik, 2] = (droplets[d1[ik], 0] * water_density * droplets[d1[ik], 2] + droplets[d2[ik], 0] * water_density * droplets[d2[ik], 2]) / (Dn[ik, 0] * water_density)
-        Dn[ik, 3] = (droplets[d1[ik], 0] * water_density * droplets[d1[ik], 3] + droplets[d2[ik], 0] * water_density * droplets[d2[ik], 3]) / (Dn[ik, 0] * water_density)
-        Dn[ik, 4] = (droplets[d1[ik], 0] * water_density * droplets[d1[ik], 4] + droplets[d2[ik], 0] * water_density * droplets[d2[ik], 4]) / (Dn[ik, 0] * water_density)
-
-        # Maximum values for specific columns
-        Dn[ik, 5] = max(droplets[d1[ik], 5], droplets[d2[ik], 5])  # Classification
-        Dn[ik, 6] = max(droplets[d1[ik], 6], droplets[d2[ik], 6])
-        Dn[ik, 7] = max(droplets[d1[ik], 7], droplets[d2[ik], 7])
-        # Dn[ik, 8] = max(D[d1[ik], 8], D[d2[ik], 8])  # Changed 16/06/2020
-        Dn[ik, 8] = np.max(poresize)
-        
-        # Column 19 (matlab 20) balance (similar to x, y, z position)
-        Dn[ik, 19] = (droplets[d1[ik], 0] * water_density * droplets[d1[ik], 19] + droplets[d2[ik], 0] * water_density * droplets[d2[ik], 19]) / (Dn[ik, 0] * water_density)
-        
-        # Set height
-        Dn[ik, 10] = H / 2
-        
-        # Maximum value for column 27
-        Dn[ik, 26] = max(droplets[d1[ik], 26], droplets[d2[ik], 26])
-
-        # Kill connecting droplets and merge the new droplet
-        droplets[d1[ik], :] = np.zeros(droplets.shape[1])  # Droplet 1 = 0
-        droplets[d2[ik], :] = np.zeros(droplets.shape[1])  # Droplet 2 = 0
-
-        # Replace any NaN values with 0
-        droplets[np.isnan(droplets)] = 0
-        # D =D[np.any(D != 0, axis=1), :]
-
-        # Append the new droplet to D
-        droplets = np.vstack([droplets, Dn[ik, :]])
-
-    # D now contains the updated droplet data
-
-    # if np.min(ik.shape) == 0:
-    #     if ik == 0:
-    if "Dn" in locals():
-        del Dn
-    if "dvolumes" in locals():
-        del dvolumes
-    if "coal" in locals():
-        del coal
-    if "d1" in locals() and "d2" in locals():
-        del d1, d2
-    if "s" in locals() and "G" in locals() and "K" in locals() and "ij" in locals() and "k" in locals():
-        del s, G, K, ij, k
-    # An der nachfolgenden Zeile vermute ich einen Bug
-    mask = np.all([droplets[:,2] == 0.0, droplets[:,3] == 0.0, droplets[:,4] == 0.0], axis = 0)
-    droplets[mask, :] = 0.0
-    np.nan_to_num(droplets, copy=False)
-    mask = np.any(droplets, axis = 1)
-    droplets = droplets[mask, :]
-    # D = D[D[:,1] != 0, :]
-
-    return droplets
+    return new_droplets

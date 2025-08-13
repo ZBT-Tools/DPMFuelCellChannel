@@ -2,6 +2,8 @@ import numpy as np
 
 # import constants with the droplet's state
 from constants import *
+from Droplet import Droplets
+from channel import Channel
 
 
 def update_emerging_droplets(state_droplets: np.ndarray,
@@ -477,3 +479,42 @@ def update_classification(
 
     # Question: Passing of values back? Currently is is passed by reference and modified inplace
     return new_state
+
+def update_classification_droplets(droplets:Droplets, theta_GDL:float, channel:Channel, film_formation:bool, plug_formation:bool):
+
+    new_state = update_classification(
+        state_droplets=droplets.state,
+        volume_droplets=droplets.volume,
+        apparent_contact_angle=droplets.angle_apparent_contact,
+        xcoord_droplets=droplets.xcoord,
+        ycoord_droplets=droplets.ycoord,
+        radius_droplets=droplets.radius,
+        height_droplets=droplets.height,
+        characteristic_length_droplets=droplets.characteristic_length,
+        height_limit_slug=droplets.height_limit_slug,
+        flow_rate_droplets=droplets.flow_rate,
+        contact_angle_GDL=theta_GDL,
+        xmax = channel.xmax,
+        ymax = channel.ymax,
+        film_formation=film_formation,
+        plug_formation=plug_formation
+    )
+
+    droplets.state = np.copy(new_state)
+
+    droplets.refresh()
+
+    return droplets
+
+
+def remove_droplets_from_channel(droplets:Droplets, channel:Channel):
+    mask = select_removed_water(zcoord_droplets=droplets.zcoord,
+                                length_droplets=droplets.length,
+                                length_channel=channel.length)
+    
+    mask = np.invert(mask)
+    droplets.keep_droplets(mask)
+    droplets.refresh()
+
+    return droplets
+

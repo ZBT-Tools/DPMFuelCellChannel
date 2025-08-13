@@ -3,7 +3,7 @@ import matplotlib.pyplot as plt
 from scipy.sparse import coo_matrix, triu
 import matplotlib.pyplot as plt
 import csv
-from store_hdf5 import save_data_to_hdf5
+from store_hdf5 import save_data_to_hdf5, store_droplet_array
 
 
 # from util import calc_timestep, perform_transport, update_water_flow_rate, inject_volume, balance_momentum, update_classification, collide_droplets, mark_coalescence_pairs, emerge_droplets, split_droplets, update_emerging_droplets, update_F2, update_F3, update_F4, update_F5, update_F6
@@ -24,7 +24,7 @@ repeatmax = 1
 # later it will be extended to use several runs, but at first only one run
 for repeat in range(repeatmax):
     sid = repeat
-    max_iter = 100
+    max_iter = 1
     Snew = np.zeros((max_iter, 4))
     x_positions = np.zeros((70, max_iter))
     y_positions = np.zeros((70, max_iter))
@@ -203,6 +203,8 @@ for repeat in range(repeatmax):
     Dorig = np.asarray([Vd, flow_l, xp, yp, zp, E, Rd, Rc, Rp, h, b, Lc, Ld, As, Ac, Lad, A_surf, A_sl, v_evap, u_d, u_i, u_ac, Fdrag, Fadhesion, theta_app, hlim, Td])
     D = np.copy(Dorig.transpose()) # save pore injection conditions in Dorig
 
+    # save data droplets
+    
     Dorig = Dorig.transpose()
     # D is the main 70x27 array. Each Line is one droplet (so 70 lines) and this keep track of the changes
     # while Dorig uses the start values
@@ -216,14 +218,14 @@ for repeat in range(repeatmax):
     Do2 = 2.19e-5                           # Diffusion coefficient of oxygen in nitrogen (m2/s)
     Dh2o = 21.6*10**(-6) * (1 + (0.0071 * (T-273))) # Diffussion coeffficient of water vapour (m2 /s)
     Cpg = (1.00926*10**3)-(4.0403*10**(-2) * (T-273)) + (6.1759*(10**(-4)) * (T-273)**2) - (4.097*10**(-7) * (T-273)**3) # heat capacity of air
-    Cpw = 4181                              # heat capacity water (J K-1 g-1)
-    rhog = Pin / (287.058 * T)              # density of air (kg/m3)
+    Cpw = 4181                              # heat capacity water (J K-1 g-1) (unused)
+    rhog = Pin / (287.058 * T)              # density of air (kg/m3) (unused)
     kg = (1.97*10**(-4)) * (T**0.858)       # thermal conductivity of air (W m-1 K-1)
-    alphag = kg / (Cpg * rhog)              # thermal diffusivity of air (W m-1 K-1)
+    alphag = kg / (Cpg * rhog)              # thermal diffusivity of air (W m-1 K-1) (unused)
     mug = (1.691 * 10**(-5)) + (4.984*10**-8 * (T-273)) - (3.187*10**(-11) * (T - 273)**2) + (1.319*10**-14 * (T-273)**3) # kg m-2 s-1
     hlv = ((-2.5464 * D[:, 26]) + 2503.6) * 1000 # latent heat of vaporisation / condensation (KJ / kg) TODO This will result in a bug, since it access D
     muw = 0.0006539                         # viscosity of water (kg m-2 s-1)
-    Mw = 0.018                              # molecular mass kg/mol
+    Mw = 0.018                              # molecular mass kg/mol (unused)
 
     
     # ========== Initialise Species Matrix (Transport) ========== 
@@ -303,6 +305,7 @@ for repeat in range(repeatmax):
     #     h1 = hnew
     #     iter_i += 1
 
+
     while (np.abs(holde- hnew) > 1e-12):
         hnew = h1 - f(h1) / ( w * df(h1))
         holde = h1
@@ -314,6 +317,7 @@ for repeat in range(repeatmax):
 
     hlim = np.ones(poresize.size) * h1 # maximum height before deformation in capillary brdige
     D[:, 25] = hlim
+    print(f"hlim = {hlim[0]}")
     Dorig[:, 25] = hlim # height limit for each droplet based on the external forces
 
     ## ========== Simulation Time Integration Setting ==========
@@ -348,7 +352,7 @@ for repeat in range(repeatmax):
     timer_tic_coal = 0
     courant = 0.1
     visualiseDropletCounter = 0
-
+    
     
     ## Start time Intergration
     for tt in range(max_iter): # maximum time loop
@@ -392,7 +396,7 @@ for repeat in range(repeatmax):
             force_drag=D[:, 22], force_adhesion=D[:, 23], 
             volume_droplet=D[:, 0], density_water=rhow, 
             time_step=dt, velocity_droplet=D[:, 19], 
-            indices_plugflow=D[:, 5] == 7, velocity_inlet=uin, 
+            mask_plugflow=D[:, 5] == 7, velocity_inlet=uin, 
             zcoord_droplets=D[:, 4])
 
         
@@ -429,7 +433,7 @@ for repeat in range(repeatmax):
         # D, water_cond = update_classification(D, theta_GDL, channel_width, channel_height, channel_length, plug_formation, film_formation)
 
         ## ========== Coalescence Algorithm ========== 
-        
+        store_droplet_array("test_droplets", D, "old")
         if coalescence:
             if D.shape[0] > 1:
                 d1, d2 = mark_coalescence_pairs(D.shape[0], D)

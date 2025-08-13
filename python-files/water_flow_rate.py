@@ -1,28 +1,75 @@
 # water flow rate
 
 import numpy as np
+from Droplet import Droplets
+from pores import Pores
+import initalisation
 
-# def update_water_flow_rate(number_droplets, droplet_radius, droplet_zcoord, droplet_xcoord, droplet_ycoord, zp, xp, yp, radius_pores, volume_flow_water_pore):
 
-#     flow_rate = np.zeros(number_droplets)
-#     for i in np.arange(0, number_droplets):
-#         # improve speed algorithm
-#         # TODO insert commented lines
+def update_water_flow_rate_droplets(droplets:Droplets, pores:Pores, velocity_water:float) -> Droplets:
+    """
+    Update the water flow rate for each droplet based on pore geometry and water velocity.
 
-#         distance_compare = droplet_radius[i] + (radius_pores) > np.sqrt((droplet_zcoord[i] - zp)**2 + (droplet_xcoord[i] - xp)**2 + (droplet_ycoord[i]- yp)**2)
-#         flow_rate[i] = np.sum(distance_compare) * volume_flow_water_pore
+    This function calculates the volumetric water flow rate through each pore 
+    using the provided water velocity and pore characteristics, then determines 
+    the flow rate experienced by each droplet in proximity to those pores.
+    The updated flow rates are stored in the `droplets` object.
 
-#         # why is there a special case?
-#         # especially, this can not occur in the original configuration.
-#         # If the pores are random, than there is a zero probability that
-#         # it occurs on the boundary only, but the pores are inside
-#         if droplet_zcoord[i] == 1:
-#             flow_rate[i] = volume_flow_water_pore
+    The calculation method for flow rate per pore matches the original 
+    implementation in the initialization module, ensuring consistency with 
+    existing simulation routines.
 
-#         if droplet_zcoord[i] == 0:
-#             flow_rate[i] = volume_flow_water_pore
+    Parameters
+    ----------
+    droplets : Droplets
+        Object containing attributes of all droplets.
+    pores : Pores
+        Object describing the pores' spatial coordinates and radius.
+    velocity_water : float
+        The bulk water velocity used to compute flow through the pores.
 
-#     return flow_rate
+    Returns
+    -------
+    Droplets
+        The updated `Droplets` object with new flow rate values.
+
+    Notes
+    -----
+    - The computation uses `initialisation.calc_flow_rate_from_velocity` 
+      to determine the volumetric flow rate per pore from the water velocity.
+    - Flow rate updates are applied via `update_water_flow_rate`.
+    - The `droplets.refresh()` method is called to apply in-place updates.
+
+    See Also
+    --------
+    initialisation.calc_flow_rate_from_velocity : Computes pore flow rate from velocity.
+    update_water_flow_rate : Calculates droplet-specific flow rates.
+    """
+    number_droplets = droplets.get_number_droplets()
+    # The function header might be adjusted later for more initialisation using
+    # an additional **kwargs argument
+
+    # in the original code there are several ways to calculate the flow rate
+    # through each pore. We choose the way, which is used in the orginal code.
+    # Other functions, are already implemented in the initialisation module
+    _, volume_flow_water_pore = initalisation.calc_flow_rate_from_velocity(velocity_water, pores)
+
+    water_flow_rate = update_water_flow_rate(number_droplets,
+                                             droplet_radius=droplets.radius,
+                                             droplet_zcoord=droplets.zcoord,
+                                             droplet_xcoord=droplets.xcoord,
+                                             droplet_ycoord=droplets.ycoord,
+                                             zp = pores.zcoord,
+                                             xp = pores.xcoord,
+                                             yp=pores.ycoord,
+                                             radius_pores=pores.radius_max,
+                                             volume_flow_water_pore=volume_flow_water_pore)
+    
+    droplets.flow_rate = water_flow_rate
+    droplets.refresh()
+
+    return droplets
+    
 
 
 def update_water_flow_rate(

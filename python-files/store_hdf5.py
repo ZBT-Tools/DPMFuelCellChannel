@@ -173,6 +173,18 @@ def compare_hdf5_groups(
                 differences += 1
         logging.warning(f"Number of differences: {differences}")
 
+# simple storage routine for the droplets only
+def store_droplet_array(filename:str, data_droplets:np.ndarray, dataset_name:str):
+    with h5py.File(f"{filename}.h5", "a") as f:
+        f.create_dataset(dataset_name, data=data_droplets)
+
+# simple read function
+def read_droplet_array(filename:str, dataset_name:str):
+    with h5py.File(f"{filename}.h5", "r") as f:
+        # Access the dataset by name
+        data = f[dataset_name][:]
+    return data
+
 def test_function():
     array_eq = np.asarray([[1e-3, 1e-3, 2.3e-3], [1e-4, -4.3e-4, 5.4e-4]])
     float_number = 3.1415

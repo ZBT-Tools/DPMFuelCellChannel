@@ -133,7 +133,7 @@ def calc_cross_section_area_90(R: float, theta_app: float) -> float:
     segment_area = (R**2 / 2) * (2 * segment_angle - np.sin(2 * segment_angle))
     return np.pi * R**2 - segment_area
 
-def calc_radius_isolated_droplets(volume: np.ndarray, theta_GDL:float):
+def calc_radius_isolated_droplets(volume: np.ndarray, theta_GDL: float):
     return  (volume / ((4/3) * np.pi - (np.pi/3) * ((2 + np.cos(np.pi - theta_GDL)) * ((1 - np.cos(np.pi - theta_GDL))**2))))**(1/3)
 
 def calc_area_cross_section_side_wall(R, theta_c_total, x5, x3, x4):
@@ -241,6 +241,7 @@ def update_isolated_droplets(volume: np.ndarray,
                              area_solid_liquid_coverage:np.ndarray):
     
     # TODO clean up
+    # This assignment is not physical and should be checked by experts
     radius_new = calc_radius_isolated_droplets(volume, theta_GDL)
     contact_radius = radius_new
     radius_pore = contact_radius * np.sin(np.pi - theta_GDL)

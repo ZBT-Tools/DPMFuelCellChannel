@@ -1,6 +1,9 @@
 import numpy as np
 from scipy.optimize import newton
 from channel import Channel
+from Droplet import Droplets
+from pores import Pores
+from constants import *
 
 
 def f1_equation(h: float, rpore: float, Vd: float) -> float:
@@ -151,7 +154,47 @@ def calc_cross_section_corner(R, x2, alpha_2):
     # NR: WHY??? Where's the error? Why does it say on the next line to be fixed?
     return (x2**2) / 2 + (R**2) / 2 * (2 * alpha_2 - np.sin(2 * alpha_2))
 
-def update_emerging_droplets(
+
+def update_emerging_droplets(droplets:Droplets, channel:Channel, theta_GDL:float):
+
+    updated_quantities = update_emerging(volume=droplets.volume,
+                                         radius_pore=droplets.radius_pore,
+                                         height=droplets.height,
+                                         apparent_contact_angle=droplets.angle_apparent_contact,
+                                         area_cross_section=droplets.area_cross_section,
+                                         area_surface=droplets.area_surface,
+                                         radius_droplet=droplets.radius,
+                                         state=droplets.state,
+                                         channel_height=channel.height,
+                                         ycoord=droplets.ycoord,
+                                         medial_axis=droplets.medial_axis,
+                                         length_droplet=droplets.length,
+                                         area_GDL=droplets.area_GDL,
+                                         length_adhesion_contact_line=droplets.length_adhesion_contact_line,
+                                         area_solid_liquid_coverage=droplets.area_solid_liquid_coverage,
+                                         theta_GDL=theta_GDL)
+    
+    droplets.height = updated_quantities["height"]
+    droplets.contact_radius = updated_quantities["contact_radius"]
+    droplets.angle_apparent_contact = updated_quantities["angle_apparent_contact"]
+    droplets.area_cross_section = updated_quantities["angle_apparent_contact"]
+    droplets.area_cross_section = updated_quantities["area_cross_section"]
+    droplets.radius = updated_quantities["radius"]
+    droplets.state = updated_quantities["state"]
+    droplets.ycoord = updated_quantities["ycoord"]
+    droplets.medial_axis = updated_quantities["medial_axis"]
+    droplets.length = updated_quantities["length"]
+    droplets.area_GDL = updated_quantities["area_GDL"]
+    droplets.length_adhesion_contact_line = updated_quantities["length_adhesion_contact_line"]
+    droplets.area_solid_liquid_coverage = updated_quantities["area_solid_liquid_coverage"]
+
+    droplets.refresh()
+
+    return droplets
+
+
+
+def update_emerging(
     volume: np.ndarray, # F[:, 0]
     radius_pore: np.ndarray, # F1[:, 8]
     height: np.ndarray, # F1[:, 9]
@@ -167,9 +210,6 @@ def update_emerging_droplets(
     area_GDL: np.ndarray,
     length_adhesion_contact_line: np.ndarray,
     area_solid_liquid_coverage: np.ndarray,
-    F1: np.ndarray,
-    D1: np.ndarray,
-    H: float,
     theta_GDL: float,
     tol: float = 1e-9,
     maxiter: int = 50,
@@ -198,66 +238,175 @@ def update_emerging_droplets(
     # the emerging droplets have different shapes,
     # if the contact radius is smaller than height, then we have small caps
     # otherwise we have tall caps
+    # The case of equality is not covered in this distinction
     idx_flat_caps = np.where(height_droplets - conctact_radius_droplets < 0)[0] # a90
     idx_tall_caps = np.where(height_droplets - conctact_radius_droplets > 0)[0] # b90
+    # print(idx_tall_caps)
 
     # update properties for tall caps (height of emerging droplets is bigger than the contact radius)
-    apparent_contact_angle[idx_tall_caps] = np.real(np.arcsin(radius_pore[idx_tall_caps] / conctact_radius_droplets[idx_tall_caps]))
-    area_cross_section[idx_tall_caps] = cross_section_area(conctact_radius_droplets[idx_tall_caps], 2 * apparent_contact_angle[idx_tall_caps])
-    area_surface[idx_tall_caps] = calc_surface_area(conctact_radius_droplets[idx_tall_caps], height_droplets[idx_tall_caps])
-    radius_droplet[idx_tall_caps] = radius_pore[idx_tall_caps]
+    apparent_contact_angle[idx_flat_caps] = np.real(np.arcsin(radius_pore[idx_flat_caps] / conctact_radius_droplets[idx_flat_caps]))
+    area_cross_section[idx_flat_caps] = cross_section_area(conctact_radius_droplets[idx_flat_caps], 2 * apparent_contact_angle[idx_flat_caps])
+    area_surface[idx_flat_caps] = calc_surface_area(conctact_radius_droplets[idx_flat_caps], height_droplets[idx_flat_caps])
+    radius_droplet[idx_flat_caps] = radius_pore[idx_flat_caps]
 
     # update properties for flat caps, i.e. contact radius is bigger than the height
-    apparent_contact_angle[idx_flat_caps] = np.pi - np.real(np.arcsin(radius_pore[idx_flat_caps] / conctact_radius_droplets[idx_flat_caps]))
-    area_cross_section[idx_flat_caps] = calc_cross_section_area_90(conctact_radius_droplets[idx_flat_caps], apparent_contact_angle[idx_flat_caps])
-    area_surface[idx_flat_caps] = calc_surface_area(conctact_radius_droplets[idx_flat_caps], height_droplets[idx_flat_caps])
-    radius_droplet[idx_flat_caps] = conctact_radius_droplets[idx_flat_caps]
+    apparent_contact_angle[idx_tall_caps] = np.pi - np.real(np.arcsin(radius_pore[idx_tall_caps] / conctact_radius_droplets[idx_tall_caps]))
+    area_cross_section[idx_tall_caps] = calc_cross_section_area_90(conctact_radius_droplets[idx_tall_caps], apparent_contact_angle[idx_tall_caps])
+    area_surface[idx_tall_caps] = calc_surface_area(conctact_radius_droplets[idx_tall_caps], height_droplets[idx_tall_caps])
+    radius_droplet[idx_tall_caps] = conctact_radius_droplets[idx_tall_caps]
 
     # update state
     mask = apparent_contact_angle > theta_GDL
-    state[mask] = 2 # TODO import from constant module
+    state[mask] = TOPOLOGY_ISOLATED
 
     ycoord = height_droplets - conctact_radius_droplets
     medial_axis = 0.5 * (channel_height - height_droplets)
     length_droplet = 2 * radius_droplet
     area_GDL = np.pi * radius_droplet**2
-    length_adhesion_contact_line = radius_pore # hard copy?
+    length_adhesion_contact_line = np.copy(radius_pore) # hard copy?
     area_solid_liquid_coverage = np.pi * radius_pore**2
 
-def update_isolated_droplets(volume: np.ndarray,
-                             theta_GDL: float,
-                             contact_radius: np.ndarray,
-                             radius_pore: np.ndarray,
-                             height: np.ndarray,
-                             area_cross_section: np.ndarray,
-                             angle_apparent_contact: np.ndarray,
-                             channel_height:float,
-                             area_surface: np.ndarray,
-                             radius: np.ndarray,
-                             medial_axis: np.ndarray,
-                             lenght_droplet:np.ndarray,
-                             area_GDL: np.ndarray,
-                             length_adhesion_contact_line: np.ndarray,
-                             area_solid_liquid_coverage:np.ndarray):
+    return {"height" : height_droplets,
+            "contact_radius"  : conctact_radius_droplets,
+            "angle_apparent_contact" : apparent_contact_angle,
+            "area_cross_section" : area_cross_section,
+            "area_surface" : area_surface,
+            "radius" : radius_droplet,
+            "state" : state,
+            "ycoord" : ycoord,
+            "medial_axis" : medial_axis,
+            "length" : length_droplet,
+            "area_GDL" : area_GDL,
+            "length_adhesion_contact_line" : length_adhesion_contact_line,
+            "area_solid_liquid_coverage" : area_solid_liquid_coverage
+            }
+
+def update_isolated_droplets(droplets:Droplets, channel:Channel, theta_GDL:float):
+
+    updated_quantities = update_isolated(
+        theta_GDL=theta_GDL,
+        volume=droplets.volume,
+        contact_radius=droplets.contact_radius,
+        radius_pore=droplets.radius_pore,
+        radius=droplets.radius,
+        height=droplets.height,
+        area_cross_section=droplets.area_cross_section,
+        angle_apparent_contact=droplets.angle_apparent_contact,
+        area_surface=droplets.area_surface,
+        medial_axis=droplets.medial_axis,
+        length_droplet=droplets.length,
+        area_GDL=droplets.area_GDL,
+        length_adhesion_contact_line=droplets.length_adhesion_contact_line,
+        area_solid_liquid_coverage=droplets.area_solid_liquid_coverage,
+        channel_height=channel.height
+    )
+
+    droplets.radius = updated_quantities["radius"]
+    droplets.radius_pore = updated_quantities["radius_pore"]
+    droplets.height = updated_quantities["height"]
+    droplets.area_cross_section = updated_quantities["area_cross_section"]
+    droplets.area_surface = updated_quantities["area_surface"]
+    droplets.ycoord = updated_quantities["ycoord"]
+    droplets.medial_axis = updated_quantities["medial_axis"]
+    droplets.length = updated_quantities["length"]
+    droplets.area_GDL = updated_quantities["area_GDL"]
+    droplets.length_adhesion_contact_line = updated_quantities["length_adhesion_contact_line"]
+    droplets.area_solid_liquid_coverage = updated_quantities["area_solid_liquid_coverage"]
+
+    droplets.refresh()
+
+    return droplets
+
+
+def update_isolated(volume: np.ndarray,
+                    theta_GDL: float,
+                    contact_radius: np.ndarray,
+                    radius_pore: np.ndarray,
+                    height: np.ndarray,
+                    area_cross_section: np.ndarray,
+                    angle_apparent_contact: np.ndarray,
+                    channel_height:float,
+                    area_surface: np.ndarray,
+                    radius: np.ndarray,
+                    medial_axis: np.ndarray,
+                    length_droplet:np.ndarray,
+                    area_GDL: np.ndarray,
+                    length_adhesion_contact_line: np.ndarray,
+                    area_solid_liquid_coverage:np.ndarray):
     
     # TODO clean up
     # This assignment is not physical and should be checked by experts
     radius_new = calc_radius_isolated_droplets(volume, theta_GDL)
-    contact_radius = radius_new
-    radius_pore = contact_radius * np.sin(np.pi - theta_GDL)
+    contact_radius = np.copy(radius_new)
+    radius_pore = np.sin(np.pi - theta_GDL) * contact_radius 
     height = contact_radius * (1 - np.cos(theta_GDL))
     area_cross_section = calc_cross_section_area_90(contact_radius, angle_apparent_contact)
     area_surface = calc_surface_area(contact_radius, height)
-    radius = contact_radius # hard copy?
+    radius = np.copy(contact_radius)
     ycoord = height - radius
     medial_axis = 0.5 * (channel_height - height)
     length_droplet = 2 * radius
     area_GDL = np.pi * radius**2
-    length_adhesion_contact_line = radius_pore # hard copy?
+    length_adhesion_contact_line = np.copy(radius_pore)
     area_solid_liquid_coverage = np.pi * radius_pore**2
 
+
+
     if theta_GDL < np.pi * 0.5:
-        radius = radius_pore
+        radius = np.copy(radius_pore)
+
+    return {"radius" : radius,
+        "radius_pore" : radius_pore,
+        "height" : height,
+        "area_cross_section" : area_cross_section,
+        "area_surface" : area_surface,
+        "ycoord" : ycoord,
+        "medial_axis" : medial_axis,
+        "length" : length_droplet,
+        "area_GDL" : area_GDL,
+        "length_adhesion_contact_line" : length_adhesion_contact_line,
+        "area_solid_liquid_coverage" : area_solid_liquid_coverage
+        }
+
+def update_side_wall_droplets(droplets:Droplets, channel:Channel, theta_GDL:float, theta_wall:float):
+    updated_quantities = update_side_wall(theta_GDL=theta_GDL, 
+                                          theta_wall=theta_wall,
+                                          volume=droplets.volume,
+                                          contact_radius=droplets.contact_radius,
+                                          radius_pore=droplets.radius_pore,
+                                          length_adhesion_contact_line=droplets.length_adhesion_contact_line,
+                                          height=droplets.height,
+                                          area_cross_section=droplets.area_cross_section,
+                                          area_surface=droplets.area_surface,
+                                          radius=droplets.radius,
+                                          medial_axis=droplets.medial_axis,
+                                          length=droplets.length,
+                                          area_GDL=droplets.area_GDL,
+                                          area_solid_liquid_coverage=droplets.area_solid_liquid_coverage,
+                                          xcoord=droplets.xcoord,
+                                          ycoord=droplets.ycoord,
+                                          channel_width=channel.width,
+                                          channel_xmax=channel.xmax,
+                                          channel_xmin=channel.xmin,
+                                          channel_ymin=channel.ymin)
+    
+    droplets.contact_radius = updated_quantities["radius_contact"]
+    droplets.radius_pore = updated_quantities["radius_pore"]
+    droplets.length_adhesion_contact_line = updated_quantities["length_adhesion_contact_line"]
+    droplets.height = updated_quantities["height"]
+    droplets.area_cross_section = updated_quantities["area_cross_section"]
+    droplets.area_surface = updated_quantities["area_surface"]
+    droplets.radius = updated_quantities["radius"]
+    droplets.medial_axis = updated_quantities["medial_axis"]
+    droplets.length = updated_quantities["length"]
+    droplets.area_GDL = updated_quantities["area_GDL"]
+    droplets.area_solid_liquid_coverage = updated_quantities["area_solid_liquid_coverage"]
+    droplets.xcoord = updated_quantities["xcoord"]
+    droplets.ycoord = updated_quantities["ycoord"]
+
+    droplets.refresh()
+
+    return droplets
 
 def update_side_wall(theta_wall:float, 
                      theta_GDL:float,
@@ -313,7 +462,7 @@ def update_side_wall(theta_wall:float,
     length = np.copy(contact_radius)
 
     area_GDL = ((((x3 / np.tan(alpha_GDL)) - x1) / (1 - np.cos(theta_wall)))**2 / 2) * (2 * theta_wall - np.sin(2 * theta_wall))
-    area_Solid_liquid_coverage = np.pi * x4**2
+    area_solid_liquid_coverage = np.pi * x4**2
 
     # Determine x and y location of droplets
     idx_x3min = np.where(xcoord < channel_width * 0.5)[0]
@@ -328,6 +477,60 @@ def update_side_wall(theta_wall:float,
     ycoord[idx_ymin] = channel_ymin + x3[idx_ymin]
     ycoord = height - x4
 
+    return {"radius_contact" : contact_radius,
+            "radius_pore" : radius_pore,
+            "length_adhesion_contact_line" : length_adhesion_contact_line,
+            "height" : height,
+            "area_cross_section" : area_cross_section,
+            "area_surface" : area_surface,
+            "radius" : radius,
+            "medial_axis" : medial_axis,
+            "length" : length,
+            "area_GDL" : area_GDL,
+            "area_solid_liquid_coverage" : area_solid_liquid_coverage,
+            "xcoord" : xcoord,
+            "ycoord" : ycoord}
+
+
+def update_corner_droplets(droplets:Droplets, channel:Channel, theta_wall:float):
+    updated_quantities = update_corner(
+        theta_wall=theta_wall,
+        volume=droplets.volume,
+        contact_radius=droplets.contact_radius,
+        radius_pore=droplets.radius_pore,
+        area_cross_section=droplets.area_cross_section,
+        area_GDL=droplets.area_GDL,
+        area_solid_liquid_coverage=droplets.area_solid_liquid_coverage,
+        area_surface=droplets.area_surface,
+        radius=droplets.radius,
+        characteristic_length=droplets.characteristic_length,
+        medial_axis=droplets.medial_axis,
+        length=droplets.length,
+        length_adhesion_contact_line=droplets.length_adhesion_contact_line,
+        xcoord=droplets.xcoord,
+        ycoord=droplets.ycoord,
+        channel_width=channel.width,
+        channel_xmax=channel.xmax,
+        channel_xmin=channel.xmin,
+        channel_ymax=channel.ymax
+    )
+
+    droplets.radius = updated_quantities["radius"]
+    droplets.contact_radius = updated_quantities["contact_radius"]
+    droplets.radius_pore = updated_quantities["radius_pore"]
+    droplets.area_cross_section = updated_quantities["area_cross_section"]
+    droplets.area_surface = updated_quantities["area_surface"]
+    droplets.characteristic_length = updated_quantities["characteristic_length"]
+    droplets.medial_axis = updated_quantities["medial_axis"]
+    droplets.length = updated_quantities["length"]
+    droplets.length_adhesion_contact_line = updated_quantities["length_adhesion_contact_line"]
+    droplets.area_solid_liquid_coverage = updated_quantities["area_solid_liquid_coverage"]
+    droplets.xcoord = updated_quantities["xcoord"]
+    droplets.ycoord = updated_quantities["ycoord"]
+
+    droplets.refresh()
+
+    return droplets
 
 def update_corner(theta_wall:float,
                 volume:np.ndarray,
@@ -378,6 +581,60 @@ def update_corner(theta_wall:float,
     xcoord[idx_xmin] = channel_xmin - x1[idx_xmin]
     xcoord[idx_xmax] = channel_xmax + x1[idx_xmax]
 
+    return {"radius" : radius,
+            "contact_radius" : contact_radius,
+            "radius_pore" : radius_pore,
+            "area_cross_section" : area_cross_section,
+            "area_surface" : area_surface,
+            "characteristic_length" : characteristic_length,
+            "medial_axis" : medial_axis,
+            "length" : length,
+            "ycoord" : ycoord,
+            "xcoord" : xcoord,
+            "length_adhesion_contact_line" : length_adhesion_contact_line,
+            "area_solid_liquid_coverage" : area_solid_liquid_coverage}
+
+def update_capillary_bridge_droplets(droplets:Droplets, channel:Channel, theta_wall:float):
+    updated_quantities = update_capillary_bridge(
+        volume=droplets.volume,
+        contact_radius=droplets.contact_radius,
+        radius=droplets.radius,
+        length=droplets.length,
+        area_cross_section=droplets.area_cross_section,
+        area_surface=droplets.area_surface,
+        medial_axis=droplets.medial_axis,
+        area_GDL=droplets.area_GDL,
+        xcoord=droplets.xcoord,
+        ycoord=droplets.ycoord,
+        radius_pore=droplets.radius_pore,
+        length_adhesion_contact_line=droplets.length_adhesion_contact_line,
+        area_solid_liquid_coverage=droplets.area_solid_liquid_coverage,
+        characteristic_length=droplets.characteristic_length,
+        height=droplets.height,
+        channel_height=channel.height,
+        channel_width=channel.width,
+        theta_wall=theta_wall
+    )
+
+    droplets.radius = updated_quantities["radius"]
+    droplets.contact_radius = updated_quantities["contact_radius"]
+    droplets.length = updated_quantities["length"]
+    droplets.area_cross_section = updated_quantities["area_cross_section"]
+    droplets.area_surface = updated_quantities["area_surface"]
+    droplets.medial_axis = updated_quantities["medial_axis"]
+    droplets.area_GDL = updated_quantities["area_GDL"]
+    droplets.xcoord = updated_quantities["xcoord"]
+    droplets.ycoord = updated_quantities["ycoord"]
+    droplets.radius_pore = updated_quantities["radius_pore"]
+    droplets.length_adhesion_contact_line = updated_quantities["length_adhesion_contact_line"]
+    droplets.area_solid_liquid_coverage = updated_quantities["area_solid_liquid_coverage"]
+    droplets.characteristic_length = updated_quantities["characteristic_length"]
+    droplets.height = updated_quantities["height"]
+
+    droplets.refresh()
+
+    return droplets
+
 
 def update_capillary_bridge(volume:np.ndarray,
                             channel_width: float,
@@ -394,7 +651,7 @@ def update_capillary_bridge(volume:np.ndarray,
                             ycoord:np.ndarray,
                             radius_pore:np.ndarray,
                             length_adhesion_contact_line:np.ndarray,
-                            area_soid_liquid_coverage:np.ndarray,
+                            area_solid_liquid_coverage:np.ndarray,
                             characteristic_length:np.ndarray,
                             height:np.ndarray
                             ):
@@ -434,12 +691,69 @@ def update_capillary_bridge(volume:np.ndarray,
     xcoord = 0.5 * channel_width
     ycoord = channel_height + R2 - h
     radius_pore = channel_width + 2 * (R2 *(1 - np.cos(theta_wall)))
-    lenght_adhesion_contact_line = channel_width
-    area_solid_liqid_coverage = length * channel_width
-    characteristic_length = h
-    height = h3
+    length_adhesion_contact_line = channel_width
+    area_solid_liquid_coverage = length * channel_width
+    characteristic_length = np.copy(h)
+    height = np.copy(h3)
 
+    return {"radius" : radius,
+            "contact_radius" : contact_radius,
+            "length" : length,
+            "area_cross_section" :  area_cross_section,
+            "area_surface" : area_surface,
+            "medial_axis" : medial_axis,
+            "area_GDL" : area_GDL,
+            "xcoord" : xcoord,
+            "ycoord" : ycoord,
+            "radius_pore" : radius_pore,
+            "length_adhesion_contact_line" : length_adhesion_contact_line,
+            "area_solid_liquid_coverage" : area_solid_liquid_coverage,
+            "characteristic_length" : characteristic_length,
+            "height" : height}
 
+def update_filmflow_droplets(droplets:Droplets, channel:Channel, theta_wall:float, velocity_inlet:float, viscostiy_gas:float):
+    updated_quantities = update_filmflow(
+        velocity_inlet=velocity_inlet,
+        viscosity_gas=viscostiy_gas,
+        tension_water=TENSION_WATER,
+        density_air=DENSITY_AIR,
+        theta_wall=theta_wall,
+        channel_height=channel.height,
+        channel_width=channel.width,
+        velocity_droplets=droplets.velocity_droplets,
+        contact_radius=droplets.contact_radius,
+        volume=droplets.volume,
+        radius=droplets.radius,
+        length=droplets.length,
+        area_cross_section=droplets.area_cross_section,
+        area_surface=droplets.area_surface,
+        medial_axis=droplets.medial_axis,
+        xcoord=droplets.xcoord,
+        ycoord=droplets.ycoord,
+        length_adhesion_contact_line=droplets.length_adhesion_contact_line,
+        area_solid_liquid_coverage=droplets.area_solid_liquid_coverage,
+        characteristic_length=droplets.characteristic_length,
+        height=droplets.height
+    )
+
+    droplets.radius = updated_quantities["radius"]
+    droplets.contact_radius = updated_quantities["contact_radius"]
+    droplets.area_cross_section = updated_quantities["area_cross_section"]
+    droplets.height_limit_slug = updated_quantities["height_limit_slug"]
+    droplets.length = updated_quantities["length"]
+    droplets.area_surface = updated_quantities["area_surface"]
+    droplets.medial_axis = updated_quantities["medial_axis"]
+    droplets.xcoord = updated_quantities["xcoord"]
+    droplets.ycoord = updated_quantities["ycoord"]
+    droplets.radius_pore = updated_quantities["radius_pore"]
+    droplets.length_adhesion_contact_line = updated_quantities["length_adhesion_contact_line"]
+    droplets.area_solid_liquid_coverage  = updated_quantities["area_solid_liquid_coverage"]
+    droplets.characteristic_length = updated_quantities["characteristic_length"]
+    droplets.height = updated_quantities["height"]
+
+    droplets.refresh()
+    
+    return droplets
 
 def update_filmflow(velocity_inlet:np.ndarray,
                     viscosity_gas:float, 
@@ -459,7 +773,6 @@ def update_filmflow(velocity_inlet:np.ndarray,
                     xcoord:np.ndarray,
                     ycoord:np.ndarray,
                     radius_pore:np.ndarray,
-                    length_adhesion_contact_line:np.ndarray,
                     area_solid_liquid_coverage:np.ndarray,
                     characteristic_length:np.ndarray,
                     height:np.ndarray
@@ -530,6 +843,61 @@ def update_filmflow(velocity_inlet:np.ndarray,
     characteristic_length = channel_width * np.ones_like(characteristic_length)
     height = np.copy(h6)
 
+    return {"area_cross_section" : area_cross_section,
+            "height_limit_slug" : height_limit_slug,
+            "contact_radius" : contact_radius,
+            "radius" : radius,
+            "length" : length,
+            "area_surface" : area_surface,
+            "medial_axis" : medial_axis,
+            "xcoord" : xcoord,
+            "ycoord" : ycoord,
+            "radius_pore" : radius_pore,
+            "length_adhesion_contact_line" : length_adhesion_contact,
+            "area_solid_liquid_coverage" : area_solid_liquid_coverage,
+            "characteristic_length" : characteristic_length,
+            "height" : height}
+
+def update_plugflow_droplets(droplets:Droplets, channel:Channel, theta_wall):
+    updated_quantities = update_plugflow(
+        channel_width=channel.width,
+        channel_height=channel.height,
+        theta_wall=theta_wall,
+        volume=droplets.volume,
+        contact_radius=droplets.contact_radius,
+        radius=droplets.radius,
+        length=droplets.length,
+        area_cross_section=droplets.area_cross_section,
+        area_solid_liquid_coverage=droplets.area_solid_liquid_coverage,
+        area_surface=droplets.area_surface,
+        area_GDL=droplets.area_GDL,
+        medial_axis=droplets.medial_axis,
+        xcoord=droplets.xcoord,
+        ycoord=droplets.ycoord,
+        length_adhesion_contact_line=droplets.length_adhesion_contact_line,
+        characteristic_length=droplets.characteristic_length,
+        height=droplets.height
+    )
+
+    droplets.radius = updated_quantities["radius"]
+    droplets.contact_radius = updated_quantities["contact_radius"]
+    droplets.area_cross_section = updated_quantities["area_cross_section"]
+    droplets.medial_axis = updated_quantities["medial_axis"]
+    droplets.area_GDL = updated_quantities["area_GDL"]
+    droplets.xcoord = updated_quantities["xcoord"]
+    droplets.ycoord = updated_quantities["ycoord"]
+    droplets.radius_pore = updated_quantities["radius_pore"]
+    droplets.length_adhesion_contact_line = updated_quantities["length_adhesion_contact_line"]
+    droplets.area_solid_liquid_coverage = updated_quantities["area_solid_liquid_coverage"]
+    droplets.characteristic_length = updated_quantities["characteristic_length"]
+    droplets.height = updated_quantities["height"]
+
+    droplets.refresh()
+
+    return droplets
+
+
+
 # on the lowest level of the code it is ok to use variable names like
 # phi_1 and then refer to the paper in the docstrings
 def update_plugflow(channel_width:float,
@@ -591,4 +959,19 @@ def update_plugflow(channel_width:float,
 
     characteristic_length = np.copy(h)
     height = np.copy(h3)
+
+    return {"radius" : radius,
+            "contact_radius" : contact_radius,
+            "area_cross_section" : area_cross_section,
+            "length" : length,
+            "area_surface" : area_surface,
+            "medial_axis" : medial_axis,
+            "area_GDL" : area_GDL,
+            "xcoord" : xcoord,
+            "ycoord" : ycoord,
+            "radius_pore" : radius_pore,
+            "length_adhesion_contact_line" : length_adhesion_contact_line,
+            "area_solid_liquid_coverage" : area_solid_liquid_coverage,
+            "characteristic_length" : characteristic_length,
+            "height" : height}
 

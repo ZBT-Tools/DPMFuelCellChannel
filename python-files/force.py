@@ -1,8 +1,90 @@
 import numpy as np
-
+from Droplet import Droplets
+from channel import Channel
 from constants import *
 
-def balance_force(channel_height:float,
+def balance_forces(droplets:Droplets, channel:Channel, velocity_air_inlet:float, viscosity_air:float, theta_GDL:float, theta_wall:float, theta_hyst:float):
+    droplets.area_cross_section = np.clip(droplets.area_cross_section,a_min = None,  a_max=channel.area_GDL)
+    droplets.velocity_air_channel_section[:] = velocity_air_inlet
+
+    mask = droplets.velocity_droplets > droplets.velocity_air_channel_section
+    droplets.velocity_droplets[mask] = droplets.velocity_air_channel_section[mask]
+
+    # Use the mass balance (continuity equation) to find velocity of air 
+    U_I = (droplets.velocity_air_channel_section * channel.area_cross_section) / (channel.area_cross_section - droplets.area_cross_section)
+
+    # Determine pressure force from Bernoulli's equation (pressure to kinetic)
+    DP_p = 0.5 * DENSITY_AIR * ((U_I - droplets.velocity_droplets)**2 - droplets.velocity_air_channel_section**2)
+
+    # Pressure Force = Pressure Difference * cross section area
+    FPressure = DP_p * droplets.area_cross_section
+    FPressure = np.nan_to_num(FPressure)
+
+    # Determine Shear Force gas liquid on each droplet
+    DP_v = (3.0 * viscosity_air * (U_I - droplets.velocity_droplets)) / droplets.medial_axis
+    FShear = DP_v * droplets.area_surface
+    FShear = np.nan_to_num(FShear)
+
+    # Shear force liquid solid
+    FShear_ls = ((VISCOSITY_WATER * droplets.velocity_droplets) / (0.5 * droplets.radius)) * droplets.area_solid_liquid_coverage
+
+    mask_filmflow = droplets.state == TOPOLOGY_FILMFLOW
+    FShear_ls[mask_filmflow] = (6 * (VISCOSITY_WATER * droplets.velocity_droplets[mask]) / droplets.height[mask_filmflow]) * droplets.area_solid_liquid_coverage[mask_filmflow]
+    FShear_ls = np.nan_to_num(FShear_ls)
+
+    # total drag force
+    # np.set_printoptions(floatmode="unique")
+    # print("FShear")
+    # print(FShear)
+    # print("FPressure")
+    # print(FPressure)
+    # print("FShear_ls")
+    # print(FShear_ls)
+    droplets.force_drag = FShear + FPressure - FShear_ls
+    droplets.force_drag = np.clip(droplets.force_drag, a_min=0, a_max=None)
+
+    mask_plugflow = droplets.state == TOPOLOGY_PLUGFLOW
+    mask_pos_volume = droplets.volume > 0
+    mask = mask_plugflow & mask_pos_volume
+    FShearplug = ((6 * VISCOSITY_WATER * velocity_air_inlet) / channel.height) * (2 * (channel.height * droplets.length[mask]) + 2 * (channel.width * droplets.length[mask]))
+    DPplug = FShearplug / channel.area_GDL
+
+    bp = 0.5 * channel.width
+    cp = 0.5 * channel.height
+    betap = ((1/3) - (64 / (np.pi**5)) * ((cp / bp) * np.tanh(np.pi * bp / (2 * cp))))
+    DPplug = (velocity_air_inlet * VISCOSITY_WATER * droplets.length[mask]) / (cp**2 * betap)
+    DPplug = np.nan_to_num(DPplug, nan=0.0, posinf=0.0, neginf=0.0)
+
+    ADV = theta_GDL * np.ones(droplets.get_number_droplets()) 
+    ADV[droplets.state == TOPOLOGY_EMERGING] = theta_GDL
+    ADV[droplets.state == TOPOLOGY_ISOLATED] = theta_GDL
+    ADV[droplets.state == TOPOLOGY_SIDE_WALL] = theta_wall
+    ADV[droplets.state == TOPOLOGY_CORNER] = theta_wall
+    ADV[droplets.state == TOPOLOGY_CAPILLARY_BRIDGE] = theta_wall
+    ADV[droplets.state == TOPOLOGY_FILMFLOW] = theta_wall
+    ADV[droplets.state == TOPOLOGY_PLUGFLOW] = theta_wall
+
+    # Receding angle based on constant CAH (contact angle hysteresis)
+    REC = ADV - theta_hyst
+
+    REC[droplets.state == TOPOLOGY_SIDE_WALL] = theta_wall - 1
+    REC[droplets.state == TOPOLOGY_CAPILLARY_BRIDGE] = theta_wall - 1
+    REC[droplets.state == TOPOLOGY_FILMFLOW] = theta_wall - 1
+    REC[droplets.state == TOPOLOGY_PLUGFLOW] = theta_wall - 1
+
+    droplets.force_adhesion = TENSION_WATER * droplets.length_adhesion_contact_line * (np.cos(REC) - np.cos(ADV))
+    mask = droplets.state == TOPOLOGY_FILMFLOW
+    droplets.force_adhesion[mask] = TENSION_WATER * droplets.length_adhesion_contact_line[mask] * (np.cos(REC[mask]) - np.cos(ADV[mask]))
+
+    droplets.refresh()
+
+    DP = DP_v * DP_p
+    DP[droplets.state == TOPOLOGY_PLUGFLOW] = DPplug
+
+    return droplets, DP, DPplug
+
+
+def balance_force_lowlevel(channel_height:float,
                   channel_width: float,
                   velocity_air:np.ndarray,  # u_a, same values as uin
                   density_air:float,        # rhoa

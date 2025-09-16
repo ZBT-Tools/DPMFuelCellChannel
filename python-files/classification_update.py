@@ -513,7 +513,7 @@ def remove_droplets_from_channel(droplets:Droplets, channel:Channel):
                                 length_channel=channel.length)
     
     mask = np.invert(mask)
-    droplets.keep_droplets(mask)
+    droplets = droplets.select(mask)
     droplets.refresh()
 
     return droplets

@@ -255,6 +255,8 @@ def mark_coalescence_pairs(number_droplets:int, droplets):
 
     s = np.sqrt((droplets[ij[k,0], 2] - droplets[ij[k,1], 2])**2 + (droplets[ij[k,0], 3] - droplets[ij[k,1], 3])**2 + (droplets[ij[k,0], 4] - droplets[ij[k,1], 4])**2)
     # determine sum of radii
+    # np.set_printoptions(floatmode="unique", threshold=np.inf)
+    # print(f"s old: {np.array2string(s.flatten(),  separator=', ')}")
     DR = droplets[ij[k,0], 6] + droplets[ij[k,1], 6]
     # special case for film flow because R is very large
     mask = (droplets[ij[k,0], 5] == 6) & (droplets[ij[k,0], 6] == 6)
@@ -263,6 +265,7 @@ def mark_coalescence_pairs(number_droplets:int, droplets):
 
     # mark pair for coalescence
     coal = np.argwhere(DR > s)      # find row coordination for coalescing pair
+    
     d1 = ij[coal[:, 0], 0]                # colescing pair d1
     d2 = ij[coal[:, 0], 1]                # coaelescing pair d2
     ik = 0
@@ -273,7 +276,7 @@ def collide_droplets(droplets, d1, d2, water_density, poresize, H):
      # for all colliding droplets
 
     Dn = np.zeros((d1.shape[0], droplets.shape[1]))  # Preallocate Dn matrix
-
+    print(f"Number colliding droplets: {Dn.shape}")
     for ik in range(d1.shape[0]):
         # Find the largest droplet between d1 and d2
         # try:
@@ -467,7 +470,7 @@ def update_emerging_droplets(F1, D1, H, theta_GDL):
 
     # Compute the apparent contact angle
     F1[b90, 24] = np.real(np.arcsin(F1[b90, 8] / F1[b90, 7]))
-
+    # print(F1[:, 24])
     # Compute the cross-section area using the function F1_Ac
     F1[b90, 14] = F1_Ac(F1[b90, 7], 2 * F1[b90, 24])
 
@@ -951,6 +954,13 @@ def balance_force(droplets, H, W, u_a, rhoa, mug, muw, uin, theta_GDL, theta_wal
     FShear_ls = np.nan_to_num(FShear_ls)  # Remove NaNs, replacing with 0
 
     # Total Drag Force
+    # np.set_printoptions(floatmode="unique")
+    # print("FShear")
+    # print(FShear)
+    # print("FPressure")
+    # print(FPressure)
+    # print("FShear_ls")
+    # print(FShear_ls)
     droplets[:, 22] = FShear + FPressure - FShear_ls
 
     # Set any negative total drag forces to 0

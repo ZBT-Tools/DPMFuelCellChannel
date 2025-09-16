@@ -4,6 +4,7 @@ from scipy.sparse import coo_matrix, triu
 import matplotlib.pyplot as plt
 import csv
 from store_hdf5 import save_data_to_hdf5, store_droplet_array
+import pyperclip
 
 
 # from util import calc_timestep, perform_transport, update_water_flow_rate, inject_volume, balance_momentum, update_classification, collide_droplets, mark_coalescence_pairs, emerge_droplets, split_droplets, update_emerging_droplets, update_F2, update_F3, update_F4, update_F5, update_F6
@@ -20,11 +21,14 @@ import classification_update
 ## Model Visualisation and Saving Settings
 repeatmax = 1
 
+# ignore zero division in output and Nan
+np.seterr(divide='ignore', invalid='ignore')
+
 # insert for loop which repeats the running of the model,
 # later it will be extended to use several runs, but at first only one run
 for repeat in range(repeatmax):
     sid = repeat
-    max_iter = 1
+    max_iter = 2
     Snew = np.zeros((max_iter, 4))
     x_positions = np.zeros((70, max_iter))
     y_positions = np.zeros((70, max_iter))
@@ -317,7 +321,6 @@ for repeat in range(repeatmax):
 
     hlim = np.ones(poresize.size) * h1 # maximum height before deformation in capillary brdige
     D[:, 25] = hlim
-    print(f"hlim = {hlim[0]}")
     Dorig[:, 25] = hlim # height limit for each droplet based on the external forces
 
     ## ========== Simulation Time Integration Setting ==========
@@ -353,10 +356,13 @@ for repeat in range(repeatmax):
     courant = 0.1
     visualiseDropletCounter = 0
     
+    np.set_printoptions(floatmode="unique", threshold=np.inf)
     
     ## Start time Intergration
     for tt in range(max_iter): # maximum time loop
         # Initialise simulation with droplets already present
+        print(f"+++ Start Iteration {tt} +++")
+        
         
         dt = calc_timestep(courant=courant, droplet_velocity=D[:, 19], time_step_fallback=dtorig, dz=dz, uin=uin, drag_forces=D[:, 22], adhesion_force=D[:,23])
         # t = np.reshape(np.asarray(t, dtype=np.float64), (1,1))
@@ -384,13 +390,14 @@ for repeat in range(repeatmax):
             D[:, 1] = wfr.update_water_flow_rate(D.shape[0], droplet_radius=D[:, 6], droplet_zcoord=D[:,4], droplet_xcoord=D[:,2], droplet_ycoord=D[:,3],
                                                 zp=zp, xp=xp, yp=yp, radius_pores=poresize, volume_flow_water_pore=volume_flow_water_pore)
                 
+        # store_droplet_array("test_droplets", D, f"old-{tt}")
         # timer_tic = -1
         # end of the if condition timer_tic == 1
-
+        
         ## ========== Injection volume balance ========== 
         D[:, 0], mask_positive_volume = volume_injection.inject_volume(volume_droplets=D[:, 0], volume_evaporation=D[:, 18], water_flow_rate=D[:,1], time_step=dt)
         D = D[mask_positive_volume, :]
-
+       
         # ========== Momentum Balance (Newton Second Law) ========== 
         D[:, 19], D[:, 4] = momentum.balance_momentum(
             force_drag=D[:, 22], force_adhesion=D[:, 23], 
@@ -421,6 +428,7 @@ for repeat in range(repeatmax):
             plug_formation=plug_formation)
         
         D[:, 5] = new_topologies
+        
 
         # remove droplets outside of the channel
         mask = classification_update.select_removed_water(zcoord_droplets=D[:, 4],
@@ -430,22 +438,27 @@ for repeat in range(repeatmax):
         D = D[np.invert(mask), :]
         water_cond = np.ones(D.shape[0])
 
-        # D, water_cond = update_classification(D, theta_GDL, channel_width, channel_height, channel_length, plug_formation, film_formation)
+        
 
+        # D, water_cond = update_classification(D, theta_GDL, channel_width, channel_height, channel_length, plug_formation, film_formation)
+        
         ## ========== Coalescence Algorithm ========== 
-        store_droplet_array("test_droplets", D, "old")
+        print(f"Iteration: {tt} -- Droplets: {D.shape}")
         if coalescence:
             if D.shape[0] > 1:
                 d1, d2 = mark_coalescence_pairs(D.shape[0], D)
+                # pyperclip.copy(np.array2string(d2.flatten(), separator=', '))
                 
-
+                print(f"Shape of droplets before collision: {D.shape}")
                 D = collide_droplets(D, d1, d2, water_density=rhow, poresize=poresize, H=channel_height)
-            
-            
+                print(f"Shape of droplets after collision: {D.shape}")
+                pyperclip.copy(np.array2string(D.flatten(),  separator=', '))
+                
 
             D = emerge_droplets(droplets=D, pores_zcoord=zp, pores_xcoord=xp,
                                 pores_ycoord=yp, poresize=poresize,
                                 original_droplets=Dorig, maxdroplets=maxdroplets)
+            
             
             # TODO: Fix this issue, that D1 is needed later
             D1 = np.where(D[:, 5] == 1)[0]         # Find all droplets that use stage 1
@@ -485,12 +498,13 @@ for repeat in range(repeatmax):
                 
             
             D = combine_droplets(D.shape[1], F1, F2, F3, F4, F5, F6, F7, F0)
-
+            # store_droplet_array("test_droplets", D, "old")
             # ========== Force Balance ========== 
             
 
             D, DP, DPplug = balance_force(D, channel_height, channel_width, u_a, rhoa, mug, muw, uin, theta_GDL, theta_wall, theta_hyst, sigma)
 
+            
             TotalP, Rel_perm, perm, DP = determine_pressure_drop(channel_width, channel_height, uin, mug, dz, DP)
 
             # Dec 2020 - Determine pressure drop along the channel
@@ -565,6 +579,7 @@ for repeat in range(repeatmax):
             # unique, counts = np.unique(D[:, 5], return_counts = True)
             # topologies.append(dict(zip(unique, counts)))
             # save_data_to_hdf5(vars(), dict(), f"Modification-13/iteration-{tt}")
+            
             print("Loop done")
             
             # end of the time loop for simulation with for i in tt...

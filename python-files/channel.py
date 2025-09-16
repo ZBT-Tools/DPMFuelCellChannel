@@ -24,17 +24,24 @@ class Channel():
     width: float
     height: float
     area_GDL: float = field(init=False)
+    area_cross_section: float = field(init=False)
     volume: float = field(init=False)
     xmax: float = field(init=False)
     xmin: float = field(init=False)
     ymax: float = field(init=False)
     ymin: float = field(init=False)
+    zmin: float = field(init=False)
+    zmax: float = field(init=False)
 
     def __post_init__(self):
         self.area_GDL = self.length * self.width
+        self.area_cross_section = self.width * self.height
         self.volume = self.area_GDL * self.height
         self.xmax = self.width
         self.xmin = 0.0
         self.ymax = self.height
+        self.ymin = 0.0
+        self.zmax = self.length
+        self.zmin = 0.0
 
         

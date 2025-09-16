@@ -65,6 +65,25 @@ from copy import deepcopy
 #     return droplets
 
 
+def emerge_droplets(droplets:Droplets, pores:Pores, radius_emerging_droplet:float, initial_height_droplets:float):
+    radius_pore = pores.radius_max * np.ones(pores.number_pores)
+    # print(f"Number droplets = {droplets.get_number_droplets()}")
+    emerging_droplets = emerge_droplets_lowlevel(xcoord_droplets=droplets.xcoord,
+                        ycoord_droplets=droplets.ycoord,
+                        zcoord_droplets=droplets.zcoord, 
+                        pores=pores,
+                        state=droplets.state,
+                        radius_pore=radius_pore,
+                        radius_droplet=droplets.radius,
+                        max_radius_droplet=radius_emerging_droplet,
+                        initial_height=initial_height_droplets)
+    
+    droplets = droplets + emerging_droplets
+    droplets.refresh()
+
+    return droplets
+
+                                                 
 def emerge_droplets_lowlevel(xcoord_droplets:np.ndarray,
                       ycoord_droplets:np.ndarray, 
                       zcoord_droplets:np.ndarray,
@@ -77,7 +96,7 @@ def emerge_droplets_lowlevel(xcoord_droplets:np.ndarray,
     
     coord_pores = np.stack((pores.xcoord, pores.ycoord, pores.zcoord), axis=1)
     coord_droplets = np.stack((xcoord_droplets, ycoord_droplets, zcoord_droplets), axis=1)
-
+    print(f"Shape coord_droplets: {coord_droplets.shape}")
     dist_matrix = cdist(coord_pores, coord_droplets, metric='euclidean')
     mask = state < TOPOLOGY_EMERGING # this also includes ghost droplets with state 0 and emerging droplets with state 1
     idx_emerging = np.where(mask)[0]
@@ -87,6 +106,7 @@ def emerge_droplets_lowlevel(xcoord_droplets:np.ndarray,
     sum_radii = radius_pore[:, None] + radius_droplet # broadcasted outer sum
 
     pore_cover = dist_matrix < sum_radii # with < we have the case, that emerging droplets cover the pore
+    print(f" Shape pore cover: {pore_cover.shape}")
     pore_cover = np.sum(pore_cover, axis=0)
     pore_mask = pore_cover < 1
     not_covered_pores = pores.select(pore_mask)

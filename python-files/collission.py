@@ -1,6 +1,7 @@
 import numpy as np
 from scipy.sparse import coo_matrix, triu
 from Droplet import Droplets
+from channel import Channel
 from copy import deepcopy
 
 # module for marking collission pairs and collide droplets
@@ -53,6 +54,8 @@ def mark_coalescence_pairs(number_droplets:int,
     squared_z_distance = (zcoord_droplets[ij[k,0]] - zcoord_droplets[ij[k,1]])**2
 
     s = np.sqrt(squared_x_distance + squared_y_distance + squared_z_distance)
+    # np.set_printoptions(floatmode="unique", threshold=np.inf)
+    # print(f"s  new: {np.array2string(s.flatten(),  separator=', ')}")
     # determine sum of radii
     sum_radii = radius_droplets[ij[k,0]] + radius_droplets[ij[k,1]]
     # special case for film flow because R is very large
@@ -65,6 +68,7 @@ def mark_coalescence_pairs(number_droplets:int,
    
     # mark pair for coalescence
     coalescence_pairs = np.argwhere(sum_radii > s)      # find row coordination for coalescing pair
+    
     d1 = ij[coalescence_pairs[:, 0], 0]                # colescing pair d1
     d2 = ij[coalescence_pairs[:, 0], 1]                # coaelescing pair d2
 
@@ -80,15 +84,23 @@ def adjust_film_length(state_droplets, length_droplets, sum_radii, ij, k):
     return sum_radii
 
 
-def collision_droplets(droplets:Droplets,
+def collide_droplets(droplets:Droplets,
                        d1: np.ndarray, # list of indices for first droplet
                        d2: np.ndarray, # list of indices for second droplet
                        radius_pore:float,
-                       channel_height:float):
+                       channel:Channel):
     
+    # return droplets only if no droplets collide
+    # if d1.size == 0 or d2.size == 0:
+    #     return droplets
+    
+    idx_droplets = np.arange(droplets.get_number_droplets())
+    not_colliding_droplets = np.setdiff1d(idx_droplets, d1)
     new_droplets = deepcopy(droplets.select(d1))
+    
     droplet1 = droplets.select(d1)
     droplet2 = droplets.select(d2)
+    print(f"droplet2 for collision: {droplet2}")
     # volume balance
     new_droplets.volume = droplet1.volume + droplet2.volume
     
@@ -109,7 +121,14 @@ def collision_droplets(droplets:Droplets,
     # update velocity of droplet by weighted average
     new_droplets.velocity_droplets = (droplet1.volume * droplet1.velocity_droplets + droplet2.volume * droplet2.velocity_droplets) / (droplet1.volume + droplet2.volume)
 
-    new_droplets.medial_axis = 0.5 * channel_height * np.ones_like(new_droplets.medial_axis)
+    new_droplets.medial_axis = 0.5 * channel.height * np.ones_like(new_droplets.medial_axis)
     new_droplets.temperature_droplet = np.maximum(droplet1.temperature_droplet, droplet2.temperature_droplet)
 
-    return new_droplets
+    droplets_new = droplets.select(not_colliding_droplets) + new_droplets
+
+    mask = np.all([droplets.xcoord == channel.xmin, droplets.ycoord == channel.ymin, droplets.zcoord == channel.zmin])
+    mask = np.invert(mask)
+    droplets_new = droplets_new.select(mask)
+    droplets_new.refresh()
+
+    return droplets_new

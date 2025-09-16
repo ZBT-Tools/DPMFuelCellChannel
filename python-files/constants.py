@@ -14,5 +14,6 @@ DIFFUSION_O2_N = 2.19e-5        # Diffusion coefficient of oxygen in nitrogen, o
 DENSITY_WATER = 1e3             # density of water (kg / m3) old name rhow
 DENSITY_AIR = 1                 # density of air (kg/m3) old name: rhoa
 TENSION_WATER = 0.072           # surface tension of water, old name: sigma
+VISCOSITY_WATER = 0.0006539                 # viscosity of water (kg m-2 s-1), old name: muw
 MOLAR_MASS_H2O = 0.018  # kg / mol
 FARRADAY_CONSTANT = 96487 # Farraday constant 

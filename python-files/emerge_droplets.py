@@ -65,7 +65,7 @@ from copy import deepcopy
 #     return droplets
 
 
-def emerge_droplets(droplets:Droplets, pores:Pores, radius_emerging_droplet:float, initial_height_droplets:float):
+def emerge_droplets(droplets:Droplets, pores:Pores, radius_emerging_droplet:float, initial_height_droplets:float, h_limit:float):
     radius_pore = pores.radius_max * np.ones(pores.number_pores)
     # print(f"Number droplets = {droplets.get_number_droplets()}")
     emerging_droplets = emerge_droplets_lowlevel(xcoord_droplets=droplets.xcoord,
@@ -77,6 +77,12 @@ def emerge_droplets(droplets:Droplets, pores:Pores, radius_emerging_droplet:floa
                         radius_droplet=droplets.radius,
                         max_radius_droplet=radius_emerging_droplet,
                         initial_height=initial_height_droplets)
+    
+    # adjust the height limit of slug flow
+    emerging_droplets.height_limit_slug[:] = h_limit
+    # TODO Check if there is a unifying way to adjust the state of the droplets
+    # within the constructor. This is only a temporary solution.
+    emerging_droplets.state[:] = TOPOLOGY_EMERGING
     
     droplets = droplets + emerging_droplets
     droplets.refresh()
@@ -107,7 +113,7 @@ def emerge_droplets_lowlevel(xcoord_droplets:np.ndarray,
 
     pore_cover = dist_matrix < sum_radii # with < we have the case, that emerging droplets cover the pore
     print(f" Shape pore cover: {pore_cover.shape}")
-    pore_cover = np.sum(pore_cover, axis=0)
+    pore_cover = np.sum(pore_cover, axis=1)
     pore_mask = pore_cover < 1
     not_covered_pores = pores.select(pore_mask)
 

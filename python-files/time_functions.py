@@ -49,6 +49,7 @@ def calc_time_step(courant: float,
     - Zero or near-zero candidates are reset to `time_step_fallback` to avoid vanishing time steps.
     - Transport-based time stepping is experimental and only included if `transport_mode=True`.
     """
+    # TODO If there is no droplet, then this function fails. This should be fixed.
     # 1. Compute adaptive time step; replace +inf by fallback
     # Hypothesis dz = 0.001 in the standard configuration?
     time_step_droplet_velocity = courant * dz / droplet_velocity

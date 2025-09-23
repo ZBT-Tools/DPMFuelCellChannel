@@ -448,11 +448,8 @@ for repeat in range(repeatmax):
             if D.shape[0] > 1:
                 d1, d2 = mark_coalescence_pairs(D.shape[0], D)
                 # pyperclip.copy(np.array2string(d2.flatten(), separator=', '))
-                
-                print(f"Shape of droplets before collision: {D.shape}")
                 D = collide_droplets(D, d1, d2, water_density=rhow, poresize=poresize, H=channel_height)
-                print(f"Shape of droplets after collision: {D.shape}")
-                pyperclip.copy(np.array2string(D.flatten(),  separator=', '))
+                
                 
 
             D = emerge_droplets(droplets=D, pores_zcoord=zp, pores_xcoord=xp,
@@ -498,6 +495,7 @@ for repeat in range(repeatmax):
                 
             
             D = combine_droplets(D.shape[1], F1, F2, F3, F4, F5, F6, F7, F0)
+            pyperclip.copy(np.array2string(D.flatten(),  separator=', '))
             # store_droplet_array("test_droplets", D, "old")
             # ========== Force Balance ========== 
             

@@ -118,14 +118,13 @@ for iteration in range(max_iteration):
     if coalescence:
         if droplets.get_number_droplets() > 1:
             d1, d2 = collission.mark_coalescence_pairs_droplets(droplets)
-            # pyperclip.copy(np.array2string(d2.flatten(), separator=', '))
-            print(f"Numer colliding droplets: {d1.shape}")
+            
             droplets = collission.collide_droplets(droplets, d1, d2, pores.radius_max, channel)
-            print(f"Shape of droplets after collision {droplets.to_array().shape}")
-            pyperclip.copy(np.array2string(droplets.to_array().flatten(),  separator=', '))
-        droplets = emerge_droplets.emerge_droplets(droplets, pores, radius_emerging_droplet=pore_radius, initial_height_droplets=initial_height)
+            
+        droplets = emerge_droplets.emerge_droplets(droplets, pores, radius_emerging_droplet=pore_radius, initial_height_droplets=initial_height, h_limit=h_limit)
 
         
+        # pyperclip.copy(np.array2string(d2.flatten(), separator=', '))
         # split the droplets
         droplets_emerging = deepcopy(droplets.select(droplets.state == TOPOLOGY_EMERGING))
         droplets_isolated = deepcopy(droplets.select(droplets.state == TOPOLOGY_ISOLATED))
@@ -159,8 +158,8 @@ for iteration in range(max_iteration):
             droplets_plug_flow = property_update.update_plugflow_droplets(droplets, channel, theta_wall)
 
         # concatenate all droplets
-        droplets = droplets_emerging + droplets_isolated + droplets_sidewall + droplets_corner + droplets_capillary_bridge + droplets_film_flow + droplets_plug_flow
-
+        droplets =  droplets_emerging + droplets_isolated + droplets_sidewall + droplets_corner + droplets_capillary_bridge + droplets_film_flow + droplets_plug_flow
+        pyperclip.copy(np.array2string(droplets.to_array().flatten(),  separator=', '))
         droplets, _, _ = force.balance_forces(droplets, channel, velocity_air_inlet, viscosity_air, theta_GDL, theta_wall, theta_hyst)
         # TODO include computation of pressure drop
 

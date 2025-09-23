@@ -126,7 +126,7 @@ def collide_droplets(droplets:Droplets,
 
     droplets_new = droplets.select(not_colliding_droplets) + new_droplets
 
-    mask = np.all([droplets.xcoord == channel.xmin, droplets.ycoord == channel.ymin, droplets.zcoord == channel.zmin])
+    mask = np.all([droplets_new.xcoord == channel.xmin, droplets_new.ycoord == channel.ymin, droplets_new.zcoord == channel.zmin], axis=0)
     mask = np.invert(mask)
     droplets_new = droplets_new.select(mask)
     droplets_new.refresh()

@@ -11,12 +11,12 @@ This code was used to generate the results in the publication: Niblett, Daniel, 
 
 ## Table of Contents
 
-- [QuickStart](## Quickstart)
-- [Requirements](## Requirements)
-- [Structure](## Structure of the Programm)
-- [Bugs](## Known Bugs)
-- [Todos](## TODOs)
-- [Contact](## Contact)
+- Quickstart
+- Requirements
+- Structure of the Programm
+- Known Bugs
+- TODOs
+-  Contact
 
 
 ## Quickstart
@@ -50,7 +50,7 @@ For debugging other modules are used
 The requirements can also be found in the dependency graph (mostly numpy).
 
 Dependecy graph:
-![Depen](main_DPM.png)
+![Dependcies](main_DPM.png)
 
 ## Structure of the Programm
 

@@ -1,11 +1,11 @@
 # DPMFuelCellChannel
 Mechanistic Discrete Particle Model (DPM) used to estimate the two-phase flow regimes
- in straight fuel cell channels.
+in straight fuel cell channels.
 Used to estimate how the properties of the interface between the gas channel and the gas 
 diffusion layer in terms of wettability and flow rates influences the amount of water 
 covering the GDL surface and the saturation of the channels.
 To run you need to download the additional files for vtk writing and surface 
-visualisation.
+visualisation (only relevant for Matlab version under `matlab-files`; for the python version, no visualization has been implemented yet).
 Commented code is there for potential work in progress and so some sections may not work.
 This code was used to generate the results in the publication: Niblett, Daniel, Stuart Martin Holmes, and Vahid Niasar. "Discrete-particle model to optimize operational conditions of proton-exchange membrane fuel-cell gas channels." ACS Applied Energy Materials 4.10 (2021): 10514-10533.
 
@@ -16,36 +16,34 @@ This code was used to generate the results in the publication: Niblett, Daniel, 
 - Structure of the Programm
 - Known Bugs
 - TODOs
--  Contact
-
+- Contact
 
 ## Quickstart
 The python files necessary to run this project are located in the folder `python-files`. 
 The first translation of the matlab code is contained in the file 
 `DPMFuelCellChannel-original-config.py`. It is a literal translation of the matlab code 
-and hardly readable as the variable naming is at kindergarten-level and one monolithic 
+and hardly readable as the variable naming does not meet good software engineering standards and one monolithic 
 chunk of code. 
-A second translation which splitted up the code was done in the file 
-`DPM-FuellCellChannel.py`. It contains now functions which split up the code, but the
+A second translation which split up the code was done in the file 
+`DPM-FuellCellChannel.py`. It contains functions which split up the code, but the
 variables are not renamed. The functions are contained in `util.py`. However both files
 produce the same values as the original matlab implementation which can be found in
 the folder `matlab-files`.
 
 The file `main_DPM.py` is the main file of the new implementation which shall be used 
-in the future. **However it contains bugs** (see below). This implementaiton is more
-object oriented than the previous implementations and has a improved variable naming
-and split into multiple files. 
+in the future. **However it contains bugs** (see below). This implementation is more
+object-oriented than the previous implementations and has a improved variable naming
+and is split into multiple files. 
 
 ## Requirements
-Next to the standard library it contains only contains:
 
 - `numpy`
 - `scipy`
 
-For debugging other modules are used
+Modules used for debugging:
 - `h5py` to store data in the HDF5 format
 - `pyperclip` for copy-pasting arrays directly to the clip board
-- `matplotlib`
+- `matplotlib` for visualization (only used of prototyping in `python-files/3dPlots.ipynb`
 
 The requirements can also be found in the dependency graph (mostly numpy).
 
@@ -57,15 +55,15 @@ Dependecy graph:
 The main file is `main_DPM.py` and imports the necessary functions. It contains comments 
 inside the file, which explain the structure.
 
-The folder tests contains first unit tests for some functions. But this can be 
+The folder `tests` contains first unit tests for some functions. But this can be 
 improved. 
 
-The most important class are `Droplets` in `Droplet.py`. It contains all information 
+The most important class are `Droplets` in `Droplet.py` (TODO: lower case naming). It contains all information 
 about the droplets in the channel. The attributes are derived from the columns of the
-Droplet array (`D`) in the matlab implementation. Furthermore it containns methods to
+Droplet array (`D`) in the Matlab implementation. Furthermore it containns methods to
 select droplets. It is a container with numpy arrays and each entry in the numpy
-arrays correspond to the attribute of a single droplet. The attribute `state` 
-describes the topology (isolated, emerging, corner droplet, etc.)
+arrays corresponds to the attribute of a single droplet. The attribute `state` 
+describes the topology (isolated, emerging, corner droplet, etc.) (TODO: describe all states)
 
 The geometry of the channel is defined in the class `Channel` in `channel.py`.
 
@@ -73,25 +71,29 @@ The pores are defined in the class `Pores`in `pores.py`. It is necessary to inti
 the pores with an additional method call, like `create_randomly_spaced_pores`. 
 
 The file `constants.py` contain program constants (especially the coding of the
-topologies) and pyhsical constants. Those are all written in capital letters.
+topologies) and physical constants. Those are all written in capital letters.
 
 
 ## Known Bugs
 Those are listed with descending priority:
 
 - There are several bugs in the updating step of the coalescence algorithm and it
-needs to be compared to a previous implementation. Currently the occur in iteration
+needs to be compared to a previous implementation. Currently they occur in iteration
 1 (starting with iteration 0). After every step it is necessary to check it. 
 Especially the annex of the paper is helpful to understand the variable naming, as these
 are inspired by the original implementation.
 
-- The collision and emerging algorithm is completely new written and it needs to
+https://github.com/ZBT-Tools/DPMFuelCellChannel/blob/c6d9d42af16f03ec80647bc0096ed119a537a508/python-files/main_DPM.py#L200-L226
+
+- The collision and emerging algorithm is written completely new and it needs to
 be tested. Currently it has only limited coverage, since it worked only for
 emerging droplets and isolated droplets in the first two iterations.
 
+https://github.com/ZBT-Tools/DPMFuelCellChannel/blob/c6d9d42af16f03ec80647bc0096ed119a537a508/python-files/main_DPM.py#L167-L173
+
 - The time function does not work, if there are no droplets in the channel.
 
-
+https://github.com/ZBT-Tools/DPMFuelCellChannel/blob/c6d9d42af16f03ec80647bc0096ed119a537a508/python-files/main_DPM.py#L129
 
 ## TODOs
 Those are improvements which can be used in later stages of the development.

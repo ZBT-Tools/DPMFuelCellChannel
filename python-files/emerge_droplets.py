@@ -7,65 +7,54 @@ from Droplet import Droplets
 from copy import deepcopy
 
 
-# def emerge_droplets(droplets, pores_zcoord, pores_xcoord, pores_ycoord, poresize, original_droplets, maxdroplets):
-#     i_e = 0  # Initialize emergence index
-
-#     # Loop through all points in zp
-#     for i_p in range(pores_zcoord.shape[0]):
-#         # Calculate the distance between the current point and all droplets
-#         s2 = np.sqrt((pores_xcoord[i_p] - droplets[:, 2])**2 + (pores_ycoord[i_p] - droplets[:, 3])**2 + (pores_zcoord[i_p] - droplets[:, 4])**2)
-#         dr2 = droplets[:, 6] + poresize[i_p]
-        
-#         # Set distances to 0 based on conditions
-#         s2[droplets[:, 5] == 1] = 0  # D(:,6)==1 in MATLAB becomes D[:,5]==1 in NumPy (0-indexing)
-#         s2[droplets[:, 5] == 0] = 0  # D(:,6)==0 in MATLAB becomes D[:,5]==0 in NumPy
-
-#         # Check which pores are covered
-#         pore_cover = s2 < dr2
-        
-#         # If no droplets are covering the pore, add the droplet to D_emerge
-#         if np.sum(pore_cover) < 1:
-#             if i_e == 0:
-#                 D_emerge = np.zeros_like(original_droplets)  # Initialize D_emerge if not initialized
-#             i_e += 1
-#             D_emerge = np.vstack([D_emerge, original_droplets[i_p, :]])
-#             # remove the zero rows
-#             D_emerge = D_emerge[~np.all(D_emerge == 0, axis=1), : ]
-#     # Append D_emerge to D if any droplets emerged
-#     if i_e > 0:
-#         droplets = np.vstack([droplets, D_emerge])
-
-#     # Check for divergence by comparing with maxdroplets
-#     if droplets.shape[0] > maxdroplets:
-#         print('Model has diverged, lower time step')
-#         #break # TODO: programm exit
-
-#     # Replace NaNs with 0
-#     droplets = np.nan_to_num(droplets)
-#     # TODO why is D an 3 dimensional Array now with only one entry in the first dimension? Fixed already
-#     #D = D[0, :, :]
-
-#     # Remove rows where all elements are zero
-#     # D = D[~np.all(D == 0, axis=1)]
-
-#     mask = np.any(droplets != 0, axis = 1)
-#     droplets = droplets[mask, :]
-
-#     # Record the time for this step
-#     # timetest[ic, 2] = time.time() - start_time
-
-#     # Apply temperature phase change correction for droplets with temperature < 273
-#     droplets[droplets[:, 26] < 273, 26] = original_droplets[0, 26]  # MATLAB indexing is adjusted for 0-based indexing in NumPy
-
-#     # Clear intermediate variables
-#     if "D_emerge" in globals():
-#         del D_emerge
-#     del pore_cover, dr2, s2
-
-#     return droplets
-
 
 def emerge_droplets(droplets:Droplets, pores:Pores, radius_emerging_droplet:float, initial_height_droplets:float, h_limit:float):
+    """
+    High-level routine to create new emerging droplets and add them to the population.
+
+    This function finds pores that are not currently covered by existing droplets,
+    creates emerging droplets at those pores (using `emerge_droplets_lowlevel`),
+    sets per-droplet slug-height limits and topology state for the new droplets,
+    appends the new droplets to the existing `droplets` container, refreshes
+    derived fields, and returns the updated `Droplets` object.
+
+    Parameters
+    ----------
+    droplets : Droplets
+        Existing droplet container. Used to compute currently occupied pores and
+        to assemble the final droplet population. This object is **not**
+        modified in-place; a new `Droplets` instance (the updated population)
+        is returned.
+    pores : Pores
+        Pore geometry container. `pores.radius_max` and the pore coordinates are
+        used when deciding where emerging droplets may appear.
+    radius_emerging_droplet : float
+        Maximum radius (m) assigned to newly created emerging droplets.
+    initial_height_droplets : float
+        Initial height (m) assigned to newly created emerging droplets.
+    h_limit : float
+        Height limit (m) for slug formation applied to all newly created droplets
+        (written into `height_limit_slug` for the emerging droplets).
+
+    Returns
+    -------
+    Droplets
+        A new `Droplets` object representing the updated droplet population that
+        includes the newly emerged droplets. The returned object has had
+        `refresh()` called so any derived arrays are up-to-date.
+
+    Notes
+    -----
+    - This routine calls `emerge_droplets_lowlevel` to determine which pores are
+      free and therefore eligible for droplet emergence.
+    - The function sets the `state` of the newly created droplets to the global
+      constant `TOPOLOGY_EMERGING`. Ensure `TOPOLOGY_EMERGING` is defined in the
+      module scope.
+    - The function modifies only the *new* Droplets object that it returns; the
+      original `droplets` argument is left unmodified.
+    - Debug prints may appear due to calls inside `emerge_droplets_lowlevel`.
+
+    """
     radius_pore = pores.radius_max * np.ones(pores.number_pores)
     # print(f"Number droplets = {droplets.get_number_droplets()}")
     emerging_droplets = emerge_droplets_lowlevel(xcoord_droplets=droplets.xcoord,
@@ -99,10 +88,77 @@ def emerge_droplets_lowlevel(xcoord_droplets:np.ndarray,
                       radius_droplet:np.ndarray,
                       max_radius_droplet:float,
                       initial_height:float):
+    """
+    Low-level routine that identifies free pores and creates new emerging droplets.
+
+    The function computes the pairwise Euclidean distance matrix between pore
+    centers and droplet centers, determines which pores are already covered by
+    existing droplets (using radii comparisons), and returns a `Droplets`
+    container holding newly-created droplets for every pore that is *not*
+    covered. The created droplets use `max_radius_droplet` and `initial_height`
+    as their initial geometry.
+
+    Algorithm (high level)
+    ----------------------
+    1. Stack pore and droplet coordinates into Nx3 and Mx3 arrays.
+    2. Compute the M×N (or N×M depending on orientation) Euclidean distance
+       matrix using `scipy.spatial.distance.cdist`.
+    3. For droplets whose `state < TOPOLOGY_EMERGING` (including ghost or
+       emerging states in legacy code), set their distances in the matrix to 0
+       (matching original implementation).
+    4. Compute `sum_radii = radius_pore[:, None] + radius_droplet` (outer sum).
+    5. A pore is considered covered if the distance to any droplet is strictly
+       less than the corresponding `sum_radii`.
+    6. Select pores with zero covers (not_covered_pores) and create new droplets
+       at those pore positions via `Droplets.create_new_droplets(...)`.
+
+    Parameters
+    ----------
+    xcoord_droplets, ycoord_droplets, zcoord_droplets : np.ndarray
+        1-D arrays of length `M` containing droplet center coordinates (x, y, z)
+        in consistent physical units (e.g., meters).
+    pores : Pores
+        Pores container with attributes `xcoord`, `ycoord`, `zcoord`, and
+        selection API: `pores.select(mask)` returning a `Pores` object of the
+        selected subset.
+    state : np.ndarray
+        1-D integer array of length `M` containing topology/state codes for each
+        droplet. The global constant `TOPOLOGY_EMERGING` is used to decide which
+        droplets are considered "emerging-like" for masking.
+    radius_pore : np.ndarray
+        1-D array of pore radii with length equal to `pores.number_pores`.
+    radius_droplet : np.ndarray
+        1-D array of droplet radii with length `M`.
+    max_radius_droplet : float
+        Maximum radius assigned to each newly created emerging droplet.
+    initial_height : float
+        Initial height assigned to each newly created emerging droplet.
+
+    Returns
+    -------
+    Droplets
+        A `Droplets` object containing the newly created emerging droplets
+        positioned at the pores that are not covered by any existing droplet.
+        The returned object is ready to be appended to the existing droplet
+        population.
+
+    Notes
+    -----
+    - The function uses `scipy.spatial.distance.cdist` to compute `dist_matrix`.
+    - The behavior of setting `dist_matrix[:, idx_emerging] = 0.0` mirrors the
+      legacy implementation and should be verified for correctness; it causes
+      droplets with `state < TOPOLOGY_EMERGING` to be treated as having zero
+      distance to all pores (thus increasing the chance that they cover pores).
+    - Pore coverage uses strict inequality `dist < sum_radii` so exact-touching
+      (dist == sum_radii) is not considered coverage.
+    - `Droplets.create_new_droplets(pores_subset, max_radius, initial_height)`
+      is assumed to be a classmethod/factory that constructs a `Droplets`
+      instance from a `Pores` object.
+
+    """
     
     coord_pores = np.stack((pores.xcoord, pores.ycoord, pores.zcoord), axis=1)
     coord_droplets = np.stack((xcoord_droplets, ycoord_droplets, zcoord_droplets), axis=1)
-    print(f"Shape coord_droplets: {coord_droplets.shape}")
     dist_matrix = cdist(coord_pores, coord_droplets, metric='euclidean')
     mask = state < TOPOLOGY_EMERGING # this also includes ghost droplets with state 0 and emerging droplets with state 1
     idx_emerging = np.where(mask)[0]
@@ -112,7 +168,6 @@ def emerge_droplets_lowlevel(xcoord_droplets:np.ndarray,
     sum_radii = radius_pore[:, None] + radius_droplet # broadcasted outer sum
 
     pore_cover = dist_matrix < sum_radii # with < we have the case, that emerging droplets cover the pore
-    print(f" Shape pore cover: {pore_cover.shape}")
     pore_cover = np.sum(pore_cover, axis=1)
     pore_mask = pore_cover < 1
     not_covered_pores = pores.select(pore_mask)
@@ -132,6 +187,7 @@ def emerge_droplets_lowlevel(xcoord_droplets:np.ndarray,
     # 4) IF pore is not covered, then copy from original to emerged droplets
     # 5) apply temperature correction -> not needed if evaporation is disabled
 
+# TODO Delete function, this is not used in the code
 def collision_droplets(droplets:Droplets,
                        d1: np.ndarray, # list of indices for first droplet
                        d2: np.ndarray, # list of indices for second droplet
@@ -165,7 +221,6 @@ def collision_droplets(droplets:Droplets,
     new_droplets.temperature_droplet = np.maximum(droplet1.temperature_droplet, droplet2.temperature_droplet)
 
     return new_droplets
-    # TODO remove old droplets
 
 
     # 1) copy droplets of d1

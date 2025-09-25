@@ -4,21 +4,37 @@ from dataclasses import dataclass, field
 @dataclass()
 class Channel():
     """
-    Represents a rectangular fluid channel geometry.
-    x axis - width of channel
-    y axis - height of the channel
-    z axis - length
+    Geometric representation of a rectangular channel in a fuel-cell simulation.
 
-    Attributes:
-        length (float): The length of the channel (m).
-        width (float): The width of the channel (m).
-        height (float): The height of the channel (m).
-        area_GDL (float): Area of the gas diffusion layer (m²), computed as length × width.
-        volume (float): Volume of the channel (m³), computed as area_GDL × height.
-        xmax (float): Maximum x-coordinate (m), equal to width.
-        xmin (float): Minimum x-coordinate (m), set to 0.0.
-        ymax (float): Maximum y-coordinate (m), equal to height.
-        ymin (float): Minimum y-coordinate (m), set to 0.0.
+    Parameters
+    ----------
+    length : float
+        Length of the channel in the z-direction (m).
+    width : float
+        Width of the channel in the x-direction (m).
+    height : float
+        Height of the channel in the y-direction (m).
+
+    Attributes
+    ----------
+    area_GDL : float
+        Projected gas diffusion layer (GDL) area, defined as `length * width` (m²).
+    area_cross_section : float
+        Cross-sectional area of the channel, defined as `width * height` (m²).
+    volume : float
+        Volume of the channel, defined as `area_GDL * height` (m³).
+    xmax : float
+        Maximum x-coordinate (equal to `width`).
+    xmin : float
+        Minimum x-coordinate (fixed at 0.0).
+    ymax : float
+        Maximum y-coordinate (equal to `height`).
+    ymin : float
+        Minimum y-coordinate (fixed at 0.0).
+    zmax : float
+        Maximum z-coordinate (equal to `length`).
+    zmin : float
+        Minimum z-coordinate (fixed at 0.0).
     """
     length: float
     width: float

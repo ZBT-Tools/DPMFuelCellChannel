@@ -3,10 +3,6 @@ from channel import Channel
 from pores import Pores
 from constants import *
 
-# MOLAR_MASS_H2O = 0.018  # kg / mol
-# FARRADAY_CONSTANT = 96487 # Farraday constant 
-# DENSITY_WATER = 1e3 # kg / m3
-# TENSION_SURFACE_WATER = 0.072
 
 
 def calc_flow_rate(channel: Channel, current_density: float, pores: Pores):
@@ -150,7 +146,6 @@ def calc_h_limit(temperature:float, theta_wall:float, channel_height:float,
     # initial guess: small positive
     h = np.zeros_like(velocity_air_inlet)
     # h = np.full_like(velocity_air_inlet, fill_value=channel_height*0.1, dtype=float)
-    print(f"h = {h}")
     for i in range(max_iter):
         delta = f(h) / (relax * df(h))
         h_new = h - delta

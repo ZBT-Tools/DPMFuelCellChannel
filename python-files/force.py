@@ -3,6 +3,7 @@ from Droplet import Droplets
 from channel import Channel
 from constants import *
 
+# TODO Write Documentation
 def balance_forces(droplets:Droplets, channel:Channel, velocity_air_inlet:float, viscosity_air:float, theta_GDL:float, theta_wall:float, theta_hyst:float):
     droplets.area_cross_section = np.clip(droplets.area_cross_section,a_min = None,  a_max=channel.area_GDL)
     droplets.velocity_air_channel_section[:] = velocity_air_inlet

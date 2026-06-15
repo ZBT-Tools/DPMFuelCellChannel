@@ -3,3 +3,5 @@
 __pycache__/
 jul/
 *.log
+*virtual_documents
+*ipynb_checkpoints

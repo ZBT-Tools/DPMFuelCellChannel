@@ -14,7 +14,7 @@ repeatmax = 1
 # later it will be extended to use several runs, but at first only one run
 for repeat in range(repeatmax):
     sid = repeat
-    max_iter = 0
+    max_iter = 10
     Snew = np.zeros((max_iter+1, 4))
     x_positions = np.zeros((70, max_iter))
     y_positions = np.zeros((70, max_iter))
@@ -1810,8 +1810,10 @@ for repeat in range(repeatmax):
 #        else:
 #           Droplets = np.vstack((Droplets,np.hstack((D, (tt+1) * np.ones((D.shape[0], 1))))))
 
-np.savetxt("400-rounds-Droplets-python.csv", Droplets, delimiter = ",")
-np.savetxt("400-rounds-S-python.csv", Snew, delimiter = ",")
+# np.savetxt("400-rounds-Droplets-python.csv", Droplets, delimiter = ",")
+np.savetxt("400-rounds-S-python.csv", Snew, delimiter=",")
 # end of the main loop for repeat 
 # export_namespace_to_json(f"python-dpm-final.json", globals())
 print(Snew)
+np.savetxt("D_org.csv", D, delimiter=",")
+print(D)
